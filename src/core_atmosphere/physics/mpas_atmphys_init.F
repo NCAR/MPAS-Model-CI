@@ -347,7 +347,7 @@
  if(config_o3climatology) call init_o3climatology(mesh,atm_input)
 
 !--------- RRB: The following condition was added to use hemispheric symmetric ozone --------!
- if(config_equinox .and. (.not. config_o3climatology) .and. (.not. config_do_restart)) &
+ if(config_equinox .and. (.not. config_o3climatology)) &
     call init_o3_ape(mesh,atm_input,diag_physics)
 
 !initialization of global surface properties. set here for now, but may be moved when time
