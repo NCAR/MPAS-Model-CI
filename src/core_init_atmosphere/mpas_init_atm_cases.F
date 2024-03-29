@@ -817,8 +817,12 @@ module init_atm_cases
 
  
       sst(:) = 273.15_RKIND
+      ! ---- adding -4K for the -4K experiment ---- !
+      sst(:) = 273.15-4.0
       !---- 01/18/2022: RRB added this variable to initialize a mixed layer ocean model
-      h_oml_initial(:) = 30.0_RKIND
+      !---- 07/05/2013: RRB changed the globally uniform OMLD to a
+      !parametric, zonal mean profile
+      h_oml_initial(:) = 10.0_RKIND
       do i=1, nCells
        ! Prescribe SST as a function of latitude
         phi = latCell(i)
@@ -828,14 +832,27 @@ module init_atm_cases
 !          sst(i) = 273.15+0.5*( 27.*( 1.-sin((3./2.)*phi)**2 ) + 27.*( 1.-sin((3./2.)*phi)**4 ) ) !in Kelvins
 !        end if
 
-        ! Code below is for SST profile as in Bellinger et al. (2015)
+        ! Code below is for SST profile as in Ballinger et al. (2015)
         phi = phi*45./atan(1.)
         if (phi .ge. 10.-70. .and. phi .le. 10.+70.) then
-          sst(i) = 273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
+          sst(i) = -4.0+273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
                    sin(pii * (phi-10.)/140.)**4. ) ) 
         end if
 
         skintemp(i) = sst(i) !skin temperature set as SST
+
+        ! Code below is for a parametric OMLD for data from Levitus
+        !if (phi .ge. -30.0-50.0 .and. phi .le. -30.0+50.0) then
+        !  h_oml_initial(i) = 10.0+80.0*(1.0-(sin(pii*(phi+30.0)/100.0)**2.))
+        !end if
+
+        if ( (phi < -35.0+80.0) .and. (phi > -35.0) ) then
+                h_oml_initial(i) = 10.0+80.0*(1.0-(sin(pii*(phi+35.0)/160.0)**2.))
+        else if ( (phi <= -35.0) .and. (phi > -70.0) ) then
+                h_oml_initial(i) = 10.0+80.0*(1.0-(sin(pii*(phi+35.0)/70.0)**2.))
+        else 
+                h_oml_initial(i) = 10.0
+        end if
 
       200 format(4i6,8(1x,e15.8))
       201 format(3i6,8(1x,e15.8))
