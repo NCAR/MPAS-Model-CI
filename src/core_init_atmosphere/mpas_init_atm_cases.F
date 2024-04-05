@@ -818,7 +818,7 @@ module init_atm_cases
  
       sst(:) = 273.15_RKIND
       ! ---- adding -4K for the -4K experiment ---- !
-      sst(:) = 273.15-4.0
+      !sst(:) = 273.15-4.0
       !---- 01/18/2022: RRB added this variable to initialize a mixed layer ocean model
       !---- 07/05/2013: RRB changed the globally uniform OMLD to a
       !parametric, zonal mean profile
@@ -835,7 +835,7 @@ module init_atm_cases
         ! Code below is for SST profile as in Ballinger et al. (2015)
         phi = phi*45./atan(1.)
         if (phi .ge. 10.-70. .and. phi .le. 10.+70.) then
-          sst(i) = -4.0+273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
+          sst(i) = 273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
                    sin(pii * (phi-10.)/140.)**4. ) ) 
         end if
 
