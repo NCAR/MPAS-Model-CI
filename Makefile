@@ -277,8 +277,8 @@ ifort:   # BUILDTARGET Intel Fortran, C, and C++ compiler suite
 	"FC_PARALLEL = mpif90" \
 	"CC_PARALLEL = mpicc" \
 	"CXX_PARALLEL = mpicxx" \
-	"FC_SERIAL = ifort" \
-	"CC_SERIAL = icc" \
+	"FC_SERIAL = ifx" \
+	"CC_SERIAL = icx" \
 	"CXX_SERIAL = icpc" \
 	"FFLAGS_PROMOTION = -real-size 64" \
 	"FFLAGS_OPT = -O3 -convert big_endian -free -align array64byte" \
