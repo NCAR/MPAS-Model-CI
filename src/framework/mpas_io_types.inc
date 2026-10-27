@@ -49,7 +49,7 @@
                          MPAS_IO_ERR_INVALID_FORMAT = -2, &
                          MPAS_IO_ERR_LONG_FILENAME  = -3, &
                          MPAS_IO_ERR_UNINIT_HANDLE  = -4, &
-                         MPAS_IO_ERR_PIO            = -5, &
+                         MPAS_IO_ERR_BACKEND        = -5, &
                          MPAS_IO_ERR_DATA_MODE      = -6, &
                          MPAS_IO_ERR_NOWRITE        = -7, &
                          MPAS_IO_ERR_REDEF_DIM      = -8, &
@@ -65,7 +65,8 @@
                          MPAS_IO_ERR_UNIMPLEMENTED      = -18, &
                          MPAS_IO_ERR_WOULD_CLOBBER      = -19, &
                          MPAS_IO_ERR_NOEXIST_READ       = -20, &
-                         MPAS_IO_ERR_MISSING_DIM        = -21
+                         MPAS_IO_ERR_MISSING_DIM        = -21, &
+                         MPAS_IO_ERR_INSUFFICIENT_BUF   = -22
 
    type MPAS_IO_Handle_type
       logical :: initialized = .false.
