@@ -100,15 +100,9 @@ module init_atm_cases
       call mpas_pool_get_config(domain % blocklist % configs, 'config_init_case', config_init_case)
 
       !-------- Modified by RRB to add an aquaplanet simulation ----------!
-      !-------- config_init_case == -1 adds a Neale & Hoskins (2000) 3KW1 -------!
-      !-------- zonal-wavenumber-1 SST anomaly on top of the same base profile --!
-      if (config_init_case == 0 .or. config_init_case == -1) then
+      if (config_init_case == 0) then
 
-         if (config_init_case == -1) then
-            write(0,*) ' Aquaplanet test case with 3KW1 zonally-asymmetric SST anomaly '
-         else
-            write(0,*) ' Aquaplanet test case '
-         end if
+         write(0,*) ' Aquaplanet test case '
          block_ptr => domain % blocklist
          do while (associated(block_ptr))
 
@@ -545,7 +539,7 @@ module init_atm_cases
       real (kind=RKIND), dimension(:), pointer :: dcEdge, dvEdge, areaCell, areaTriangle
       real (kind=RKIND), dimension(:,:), pointer :: kiteAreasOnVertex
 
-      real (kind=RKIND), dimension(:), pointer :: latCell, lonCell, latVertex, lonVertex, latEdge, lonEdge
+      real (kind=RKIND), dimension(:), pointer :: latCell, latVertex, lonVertex, latEdge, lonEdge
       real (kind=RKIND), dimension(:), pointer :: fEdge, fVertex
 
       real (kind=RKIND), pointer :: sphere_radius
@@ -653,7 +647,6 @@ module init_atm_cases
       call mpas_pool_get_array(state, 'w', w)
 
       call mpas_pool_get_array(mesh, 'latCell', latCell)
-      call mpas_pool_get_array(mesh, 'lonCell', lonCell)
       call mpas_pool_get_array(mesh, 'latVertex', latVertex)
       call mpas_pool_get_array(mesh, 'lonVertex', lonVertex)
       call mpas_pool_get_array(mesh, 'latEdge', latEdge)
@@ -894,19 +887,7 @@ module init_atm_cases
         phi = phi*45./atan(1.)
         if (phi .ge. 10.-70. .and. phi .le. 10.+70.) then
           sst(i) = 273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
-                   sin(pii * (phi-10.)/140.)**4. ) )
-        end if
-
-        !----- RRB: config_init_case == -1 adds the Neale & Hoskins (2000) 3KW1 -----!
-        !----- zonal-wavenumber-1 SST anomaly (eq. 4 of Nakajima et al. 2013, JMSJ  -----!
-        !----- 91A, the APE "response to wavenumber-1 SST variation" paper):       -----!
-        !-----   dSST(phi,lambda) = 3*cos^2(90*phi/30)*sin(lambda)  for |phi|<30deg -----!
-        !----- Added on top of the Ballinger et al. (2015) base profile above,     -----!
-        !----- not the literature's own CONTROL profile. phi here is in degrees    -----!
-        !----- (just converted above); lonCell is in radians, giving the sin(lambda) -----!
-        !----- wavenumber-1 dependence directly.                                   -----!
-        if (config_init_case == -1 .and. abs(phi) .lt. 30.) then
-          sst(i) = sst(i) + 3.0*(cos(phi*pii/60.))**2. * sin(lonCell(i))
+                   sin(pii * (phi-10.)/140.)**4. ) ) 
         end if
 
         skintemp(i) = sst(i) !skin temperature set as SST

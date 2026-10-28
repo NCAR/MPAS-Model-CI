@@ -56,8 +56,6 @@
                 <nml_option name="config_init_case"             type="integer"       default_value="7"
                      units="-"
                      description="Type of initial conditions to create: \newline
-                                        -1 = aquaplanet (RRB), with a Neale &amp; Hoskins (2000) 3KW1 zonal-wavenumber-1 SST anomaly added, \newline
-                                        0 = aquaplanet (RRB), zonally-symmetric SST profile, \newline
                                         1 = Jablonowski &amp; Williamson barolinic wave (no initial perturbation), \newline
                                         2 = Jablonowski &amp; Williamson barolinic wave (with initial perturbation), \newline
                                         3 = Jablonowski &amp; Williamson barolinic wave (with normal-mode perturbation), \newline
@@ -69,7 +67,7 @@
                                         9 = lateral boundary conditions update file for use with real-data simulations \newline
                                         10 = idealized LES case \newline
                                         13 = CAM-MPAS 3-d grid with specified topography and zeta levels"
-                     possible_values="-1, 0, 1 -- 10, or 13"/>
+                     possible_values="1 -- 10, or 13"/>
 
                 <nml_option name="config_calendar_type" type="character" default_value="gregorian" in_defaults="false"
                      units="-"
