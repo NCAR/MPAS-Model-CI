@@ -878,19 +878,23 @@ module init_atm_cases
        ! Prescribe SST as a function of latitude
         phi = latCell(i)
 
-!        !Code below is for 'QOBS'
-!        if (phi .ge. -pii/3. .and. phi .le. pii/3.) then
-!          sst(i) = 273.15+0.5*( 27.*( 1.-sin((3./2.)*phi)**2 ) + 27.*( 1.-sin((3./2.)*phi)**4 ) ) !in Kelvins
-!        end if
-
-        ! Code below is for SST profile as in Ballinger et al. (2015)
-        phi = phi*45./atan(1.)
-        if (phi .ge. 10.-70. .and. phi .le. 10.+70.) then
-          sst(i) = 273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
-                   sin(pii * (phi-10.)/140.)**4. ) ) 
+        !Code below is for 'QOBS'
+        if (phi .ge. -pii/3. .and. phi .le. pii/3.) then
+          sst(i) = 273.15+0.5*( 27.*( 1.-sin((3./2.)*phi)**2 ) + 27.*( 1.-sin((3./2.)*phi)**4 ) ) !in Kelvins
         end if
 
+!        ! Code below is for SST profile as in Ballinger et al. (2015)
+!        if (phi .ge. 10.-70. .and. phi .le. 10.+70.) then
+!          sst(i) = 273.15+28.5*( 1.-0.5*(sin( pii*(phi-10.)/140.)**2. +&
+!                   sin(pii * (phi-10.)/140.)**4. ) )
+!        end if
+
         skintemp(i) = sst(i) !skin temperature set as SST
+
+        ! phi is converted from radians to degrees here (previously done inline
+        ! by the now-disabled Ballinger block above) because the OMLD block
+        ! below expects degrees, regardless of which SST profile is active.
+        phi = phi*45./atan(1.)
 
         ! Code below is for a parametric OMLD for data from Levitus
         !if (phi .ge. -30.0-50.0 .and. phi .le. -30.0+50.0) then
