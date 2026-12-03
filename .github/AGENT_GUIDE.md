@@ -18,7 +18,6 @@ This is `NCAR/MPAS-Model-CI`, a fork of `MPAS-Dev/MPAS-Model`. The MPAS source c
 │   └── ect_excluded_vars.txt    # ECT variable exclusion list (PyCECT)
 ├── actions/
 │   ├── build-mpas/              # Compiles MPAS-A for a given compiler
-│   ├── checkout-mpas-source/    # Cross-repo checkout with CI overlay
 │   ├── download-testdata/       # Downloads + caches test case archives
 │   ├── resolve-container/       # Resolves container image from ci-config.env
 │   ├── setup-nsight-systems/    # Install/cache Nsight Systems CLI (nsys) on EL GPU images
@@ -68,10 +67,9 @@ Current tags: `testdata-240km-v1`, `testdata-120km-v1` (see `RELEASE_TESTDATA_*`
 
 - **`master`** — default branch / release line. Workflow files must exist here for the `workflow_dispatch` UI button to appear.
 - **`develop`** — integration branch matching upstream MPAS-Dev/MPAS-Model `develop` (feature PRs land here first).
-- **`PRtest-*`** — temporary branches for testing contributor PRs: base on **`develop`**, overlay CI from `master`, cherry-pick the PR commit(s), push. Auto-runs **CPU ECT subsets** (and BFB callers). Prefer this over `hackathon-*` for PR validation.
-- **`hackathon-*`** — same auto-CI as `PRtest-*` (kept for hackathon experiments).
+- **`PRtest-*`** — temporary branches for testing contributor PRs: base on **`develop`**, overlay CI from `master`, cherry-pick the PR commit(s), push. Auto-runs **CPU ECT subsets** (and BFB callers).
 - **`hotfix-*`** / **`hotfix/**`** — same auto-CI as `PRtest-*`, so gitflow hotfix branches (e.g. `hotfix-v8.4.2`) are tested without renaming them. A patch bump reuses the series ECT data (`ect-v8.4`); see Test Data.
-- **GPU ECT** stays **`workflow_dispatch` only** (see Security). CPU BFB callers run on push to `hackathon`, `hackathon/**`, `hackathon-*`, `PRtest-*`, `hotfix-*`, `hotfix/**`, and on PRs targeting `master`, `develop`, or a `hotfix` branch.
+- **GPU ECT** stays **`workflow_dispatch` only** (see Security). CPU BFB callers run on push to `PRtest-*`, `hotfix-*`, `hotfix/**`, and on PRs targeting `master`, `develop`, or a `hotfix` branch.
 
 ## Workflow Architecture
 
@@ -82,7 +80,7 @@ Each compiler+MPI combination has a thin caller workflow that invokes a reusable
 - **CPU subsets** call `_test-compiler.yml` with `compiler` and `mpi` inputs
 - **GPU subsets** call `_test-gpu.yml` with `mpi` input (always NVHPC)
 
-**MPICH callers** (`test-gcc-mpich`, `test-intel-mpich`, `test-nvhpc-mpich`) run on push/PR to `master`/`develop` and to **`PRtest-*`** / **`hackathon-*`** / **`hotfix-*`**.
+**MPICH callers** (`test-gcc-mpich`, `test-intel-mpich`, `test-nvhpc-mpich`) run on push/PR to `master`/`develop` and to **`PRtest-*`** / **`hotfix-*`**.
 **compile-nvhpc-cuda-mpich** (NVHPC + OpenACC compile-only on GitHub-hosted runners) also runs on push/PR to those branches.
 **OpenMPI CPU callers** (`test-*-openmpi`) stay **`workflow_dispatch` only** (optional; OpenMPI regressions).
 **GPU ECT callers** (`test-gpu-mpich`, `test-gpu-openmpi`) are **`workflow_dispatch` only** (self-hosted CIRRUS).
@@ -175,9 +173,6 @@ Compiles MPAS-A. Sources `ci-config.env` for make target and workaround flags. I
 ### resolve-container
 Resolves a container image name from `ci-config.env` templates. Accepts `compiler`, `mpi`, and optional `gpu` inputs. Checks for per-compiler overrides before falling back to the default template.
 
-### checkout-mpas-source
-Handles cross-repo checkout: checks out MPAS source, then overlays `.github/` from MPAS-Model-CI if testing an external repo.
-
 ### download-testdata
 Takes `resolution`, looks up `RELEASE_TESTDATA_{RES}` in `ci-config.env`, downloads `{resolution}.tar.gz` from this repo’s GitHub releases (with `actions/cache`), and extracts the archive.
 
@@ -219,9 +214,13 @@ GitHub Actions runs bash with `set -e -o pipefail`:
 - **OpenMPI in containers**: requires `--allow-run-as-root --oversubscribe` (configured in `ci-config.env`).
 - **curl retries**: always use `--retry 5 --retry-delay 5` for large downloads.
 
+## Shared Files and Upstream PRs
+
+Files listed in `.github/shared-paths.list` are shared with MPAS-Dev/MPAS-Model. Change them on a `pr/<topic>` branch based on upstream `develop`, never directly on `master`, then copy them to `master` with `.github/scripts/sync-shared.sh <source-ref>` (stages changes on a new branch, never commits). `sync-shared.sh --check <ref>` reports drift only. After MPAS-Dev merges a PR, sync from `upstream/develop`. `.github/PR_MAP.md` maps upstream PRs to branches here.
+
 ## Cross-Repo Testing
 
-Workflows accept `mpas-repository` and `mpas-ref` inputs for testing upstream MPAS-Dev commits. The `checkout-mpas-source` action handles the two-step checkout and CI overlay. Primary multi-compiler entry point: **`test-cross-repo.yml`**. See `.github/docs/testing-upstream-commits.md`.
+Workflows accept `mpas-repository` and `mpas-ref` inputs for testing upstream MPAS-Dev commits. Each reusable workflow's build job checks out the target repo, then overlays `.github/` from this repo when `mpas-repository` is set. Primary multi-compiler entry point: **`test-cross-repo.yml`**. See `.github/docs/testing-upstream-commits.md`.
 
 ## Security
 

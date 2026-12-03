@@ -81,10 +81,16 @@ ECT / BFB push CI against such a PR inside this fork:
 4. Push as **`PRtest-<short-name>`** (e.g. `PRtest-incomplete-gamma-fixes`).
 
 Branches matching `PRtest-*` auto-trigger the same MPICH CPU subsets, CUDA
-compile-only, and BFB callers as `hackathon-*`. Use `PRtest-*` for PR
-validation; keep `hackathon-*` for hackathon experiments.
+compile-only, and BFB callers.
 
-Example:
+The script does all of this (never pushes):
+
+```bash
+.github/scripts/mk-prtest.sh 1486 incomplete-gamma-fixes   # builds PRtest-incomplete-gamma-fixes
+git push -u origin PRtest-incomplete-gamma-fixes          # after review
+```
+
+Manual equivalent:
 
 ```bash
 git fetch origin develop master
