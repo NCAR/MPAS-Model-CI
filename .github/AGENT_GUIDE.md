@@ -111,7 +111,7 @@ Runs on **GitHub-hosted** `ubuntu-latest` inside `CONTAINER_IMAGE_GPU` (NVHPC + 
 - **ect-test.yml** — standalone 3-member ECT (gcc/openmpi). Kept for debugging.
 - **ect-ensemble-gen.yml** — generates the PyCECT ensemble summary file (~200 model runs). Manual trigger only.
 - **coverage.yml** — GCC build with `--coverage`, 240km test case, Codecov upload. Runs on push to master.
-- **unit-tests.yml** — pFUnit tests across GCC 12/13/14 matrix.
+- **unit-tests.yml** — pFUnit tests across GCC 13/14 matrix.
 
 ## Configuration: ci-config.env
 
