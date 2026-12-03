@@ -32,7 +32,7 @@ runs:
         fi
         source "${CI_CONFIG}"
 
-        python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+        # --data reads the one-line `data:` entries as text when PyYAML is missing (the hpcdev containers have no PyYAML or pip)
         DATA_INFO=$(python3 "${GITHUB_WORKSPACE}/.github/scripts/resolve-ect-case.py" --data "${RESOLUTION}")
         TAG=$(echo "${DATA_INFO}" | sed -n 's/^tag=//p')
         ARCHIVE=$(echo "${DATA_INFO}" | sed -n 's/^asset=//p')

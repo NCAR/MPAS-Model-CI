@@ -39,6 +39,9 @@ Quote durations and magnitudes: YAML reads an unquoted `1_00:00:00` as a number.
 (`.github/scripts/resolve-ect-case.py`) rejects unknown fields and missing values, and lists the valid case names when
 a name is wrong.
 
+Keep each top-level `data` entry on one line (`name: {tag: <release-tag>}`). Jobs in the hpcdev containers have no PyYAML and
+read these lines as text; the `resolve-ect-case` action fails if that reader and PyYAML disagree.
+
 **Asset names are set here, not by the workflows.** "ECT Ensemble Generation" publishes the summary and restart under
 the names in `assets`, and test runs download them by the same names. Naming rule: summary
 `mpas_ect_summary_<data>_<case>.nc`, restart `<data>-<case>-spinup-restart.nc`. Never give two cases the same names.
