@@ -37,7 +37,8 @@ on:
         description: >
           JSON array of at least two variant objects. Required per variant: id (unique slug),
           ranks (MPI processes). Optional: use_pio (default false), openacc (default follows gpu input),
-          label (summary text), resolution, run_duration (override workflow defaults for that variant only).
+          label (summary text), resolution, run_duration (override workflow defaults for that variant only),
+          memory ('managed' or 'separate': OpenACC nvhpc builds only; the build asserts / strips -gpu=mem:managed in the Makefile; omitted = Makefile as is).
         required: true
         type: string
       resolution:
@@ -65,6 +66,21 @@ on:
         required: false
         type: number
         default: 0
+      mpas-repository:
+        description: 'MPAS source repo to build (e.g. MPAS-Dev/MPAS-Model). Empty = this repo. The CI (.github) of this repo is overlaid on it.'
+        required: false
+        type: string
+        default: ''
+      mpas-ref:
+        description: 'Git ref in mpas-repository (branch, tag, SHA)'
+        required: false
+        type: string
+        default: ''
+      pool-threshold:
+        description: 'NV_ACC_POOL_THRESHOLD for OpenACC runs (percent of device memory; empty = runtime default). Use >= working set with managed memory.'
+        required: false
+        type: string
+        default: ''
       gpu:
         description: 'If true, CUDA image + OpenACC build + CIRRUS GPU runners (requires compiler nvhpc). Same security model as _test-gpu — use workflow_dispatch only.'
         required: false
@@ -119,6 +135,15 @@ jobs:
           NEED_CUDA=$(echo "${VARIANTS_JSON}" | jq -r --argjson gdef "${GDEF_JSON}" 'any(.[]; (.openacc // $gdef))')
           echo "need_cuda=${NEED_CUDA}" >> "$GITHUB_OUTPUT"
 
+      - name: Validate memory field
+        shell: bash
+        env:
+          VARIANTS_JSON: ${{ inputs.variants }}
+        run: |
+          set -euo pipefail
+          echo "${VARIANTS_JSON}" | jq -e 'all(.[]; (.memory // "") as $m | ($m == "" or $m == "managed" or $m == "separate"))' >/dev/null \
+            || { echo "::error::variant memory must be managed or separate"; exit 1; }
+
       - name: Require nvhpc for OpenACC variants
         if: ${{ steps.parse.outputs.need_cuda == 'true' }}
         shell: bash
@@ -170,17 +195,18 @@ jobs:
             --argjson mixed "${MIXED}" --arg cpuimg "${CPU_IMG}" --arg cudaimg "${CUDA_IMG}" '
             [.[] | {
               build_tag: (if (.use_pio // false) then "pio" else "smiol" end),
-              openacc: (.openacc // $gdef)
+              openacc: (.openacc // $gdef),
+              memory: (.memory // "")
             }]
-            | unique_by("\(.build_tag)-\(.openacc)")
+            | unique_by("\(.build_tag)-\(.openacc)-\(.memory)")
             | map(. + {
                 image: (if .openacc then $cudaimg else $cpuimg end),
                 artifact_name: (
-                  if $mixed then
+                  (if $mixed then
                     ("exe-bfb-" + .build_tag + "-" + (if .openacc then "openacc" else "cpu" end))
                   else
                     ("exe-bfb-" + .build_tag)
-                  end
+                  end) + (if .memory != "" then "-mem-" + .memory else "" end)
                 )
               })
           ')
@@ -195,17 +221,18 @@ jobs:
                 id,
                 build_tag: $bt,
                 openacc: $oa,
+                memory: (.memory // ""),
                 ranks: (.ranks | tonumber),
                 resolution: (.resolution // $defres),
                 run_duration: (.run_duration // $defdur),
                 label: (.label // .id),
                 image: (if $oa then $cudaimg else $cpuimg end),
                 artifact_name: (
-                  if $mixed then
+                  (if $mixed then
                     ("exe-bfb-" + $bt + "-" + (if $oa then "openacc" else "cpu" end))
                   else
                     ("exe-bfb-" + $bt)
-                  end
+                  end) + (if (.memory // "") != "" then "-mem-" + .memory else "" end)
                 )
               }
             ]')
@@ -222,14 +249,48 @@ jobs:
       fail-fast: true
       matrix:
         include: ${{ fromJSON(needs.config.outputs.build_matrix) }}
-    name: Build (${{ matrix.build_tag }}, ${{ matrix.openacc && 'openacc' || 'cpu' }})
+    name: Build (${{ matrix.build_tag }}, ${{ matrix.openacc && 'openacc' || 'cpu' }}${{ matrix.memory != '' && format(', {0} memory', matrix.memory) || '' }})
     runs-on: ${{ matrix.openacc && fromJSON('{"group":"CIRRUS-4x8-gpu"}') || 'ubuntu-latest' }}
     container:
       image: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v5
         with:
+          repository: ${{ inputs.mpas-repository || github.repository }}
+          ref: ${{ inputs.mpas-ref || '' }}
           submodules: 'true'
+
+      - uses: actions/checkout@v5
+        if: ${{ inputs.mpas-repository != '' }}
+        with:
+          path: _ci
+          sparse-checkout: .github
+
+      - name: Overlay CI infrastructure
+        if: ${{ inputs.mpas-repository != '' }}
+        shell: bash
+        run: |
+          cp -r _ci/.github . && rm -rf _ci
+          echo "## Source: ${{ inputs.mpas-repository }}@${{ inputs.mpas-ref }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set GPU memory model (${{ matrix.memory }})
+        if: ${{ matrix.memory != '' }}
+        shell: bash
+        env:
+          MEMORY: ${{ matrix.memory }}
+        run: |
+          set -euo pipefail
+          # FFLAGS_ACC of the nvhpc Makefile target carries -gpu=...,mem:managed
+          block() { sed -n '/^nvhpc:/,/^[a-z]/p' Makefile | grep -F '"FFLAGS_ACC'; }
+          echo "Before: $(block)"
+          if [ "${MEMORY}" = "separate" ]; then
+            sed -i '/^nvhpc:/,/^[a-z]/ s/,mem:managed//' Makefile
+            block | grep -q 'mem:managed' && { echo "::error::could not strip mem:managed"; exit 1; }
+          else
+            block | grep -q 'mem:managed' || { echo "::error::source under test has no mem:managed in nvhpc FFLAGS_ACC"; exit 1; }
+          fi
+          echo "After:  $(block)"
+          echo "- GPU memory: **${MEMORY}** (\`$(block | tr -s ' ')\`)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build MPAS-A
         uses: ./.github/actions/build-mpas
@@ -272,6 +333,8 @@ jobs:
 
       - name: Run MPAS-A
         uses: ./.github/actions/run-mpas
+        env:
+          NV_ACC_POOL_THRESHOLD: ${{ matrix.openacc && inputs.pool-threshold || '' }}
         with:
           executable: ./atmosphere_model
           num-procs: '${{ matrix.ranks }}'

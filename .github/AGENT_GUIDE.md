@@ -148,6 +148,8 @@ Variants that share the same **`use_pio`** and **`openacc`** mode reuse one comp
 
 **GPU BFB (uniform OpenACC):** set workflow input **`gpu: 'true'`** (string). `_test-bfb.yml` uses the CUDA image, **`openacc: true`** for every variant, and **`CIRRUS-4x8-gpu`** for build/run. **`compiler` must be `nvhpc`**. Precision is typically **`double`**. Example callers: **`bfb-decomp-gpu.yml`**, **`bfb-io-gpu.yml`**. Do **not** add `pull_request` triggers for GPU BFB — same policy as `_test-gpu.yml`.
 
+**Managed vs separate GPU memory** (`bfb-managed-memory.yml`): `_test-bfb.yml` also takes `mpas-repository` / `mpas-ref` (build another repo's source with this repo's `.github` overlaid), `pool-threshold` (`NV_ACC_POOL_THRESHOLD` for OpenACC runs) and a per-variant `memory` field. `memory: managed` asserts `-gpu=...mem:managed` is in the nvhpc `FFLAGS_ACC` line; `memory: separate` strips it. Default source is the head of MPAS-Dev/MPAS-Model PR #1552 (fork `sael9740/MPAS-Model`, branch `managed-memory/1-build-default`). GPU runners: dispatch-only.
+
 **Adding a new BFB test:** copy `bfb-io.yml`, `bfb-decomp.yml`, `bfb-io-gpu.yml`, `bfb-decomp-gpu.yml`, or **`bfb-nvhpc-cpu-vs-gpu.yml`**, set `name` and `on`, and edit **`variants`** (and `gpu` / `precision` / per-variant **`openacc`** when applicable). MPI rank count and PIO vs SMIOL are common examples only; any future per-run knob exposed on `variants` and implemented in `_test-bfb.yml` / composite actions can be combined the same way.
 
 ## Container Environment

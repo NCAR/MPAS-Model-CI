@@ -1,0 +1,38 @@
+# BFB: managed vs separate GPU memory (NVHPC + OpenACC, CIRRUS GPU).
+# Builds ONE source (default: head of MPAS-Dev/MPAS-Model PR #1552, in the fork sael9740/MPAS-Model) twice, with and
+# without -gpu=mem:managed, runs both on the same case and compares history data
+# bitwise. The separate-memory build is the reference.
+#
+# workflow_dispatch only: runs on the self-hosted GPU runners (see AGENT_GUIDE.md, Security).
+
+name: "BFB: managed vs separate GPU memory"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mpas_repository:
+        description: 'Source repo to build'
+        required: false
+        type: string
+        default: 'sael9740/MPAS-Model'
+      mpas_ref:
+        description: 'Source ref (managed-memory PR head: managed-memory/1-build-default)'
+        required: false
+        type: string
+        default: 'managed-memory/1-build-default'
+
+jobs:
+  test:
+    uses: ./.github/workflows/_test-bfb.yml
+    with:
+      compiler: nvhpc
+      mpi: mpich
+      gpu: 'true'
+      precision: single
+      run-timeout: '20'
+      pool-threshold: '80'
+      mpas-repository: ${{ inputs.mpas_repository }}
+      mpas-ref: ${{ inputs.mpas_ref }}
+      variants: >-
+        [{"id":"separate","ranks":1,"memory":"separate","label":"separate memory (reference)"},
+         {"id":"managed","ranks":1,"memory":"managed","label":"managed memory (-gpu=mem:managed)"}]
