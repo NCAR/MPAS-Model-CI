@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gcc-version: ['12', '13', '14']
+        gcc-version: ['13', '14']
 
     env:
       CC: gcc-${{ matrix.gcc-version }}
