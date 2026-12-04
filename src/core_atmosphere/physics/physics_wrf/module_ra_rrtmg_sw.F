@@ -11116,7 +11116,7 @@
             adjflux, solvar, inflag, iceflag, liqflag, cldfmc, taucmc, &
             ssacmc, asmcmc, fsfcmc, ciwpmc, clwpmc, cswpmc, reicmc, relqmc, resnmc, &
             taua, ssaa, asma)                                       
-      !$acc routine seq
+      !$acc routine vector
 !***************************************************************************
 !
 !  Input atmospheric profile from GCM, and prepare it for use in RRTMG_SW.
@@ -11322,6 +11322,7 @@
 ! to a single scaling factor as needed, or to a different value in each 
 ! band, which may be necessary for paleoclimate simulations. 
 ! 
+      !$acc loop vector
       do ib = jpb1,jpb2
 !         solvar(ib) = 1._rb
          solvar(ib) = scon / rrsw_scon 
@@ -11347,6 +11348,7 @@
 
       pz(0) = plev(iplon,1)
       tz(0) = tlev(iplon,1)
+      !$acc loop seq
       do l = 1, nlayers
          pavel(l) = play(iplon,l)
          tavel(l) = tlay(iplon,l)
@@ -11396,6 +11398,7 @@
 ! At this point all molecular amounts in wkl are in volume mixing ratio; 
 ! convert to molec/cm2 based on coldry for use in rrtm.  
 
+      !$acc loop vector
       do l = 1, nlayers
          do imol = 1, nmol
             wkl(imol,l) = coldry(l) * wkl(imol,l)
@@ -11407,6 +11410,7 @@
 
       if (iaer .ge. 1) then 
          do ib = 1, nbndsw
+            !$acc loop vector
             do l = 1, nlayers
                taua(l,ib) = tauaer(iplon,l,ib)
                ssaa(l,ib) = ssaaer(iplon,l,ib)
@@ -11427,6 +11431,7 @@
 ! For GCM input, incoming reicmcl is defined based on selected ice parameterization (inflgsw)
 
          do l = 1, nlayers
+            !$acc loop vector
             do ig = 1, ngptsw
                cldfmc(ig,l) = cldfmcl(ig,iplon,l)
                taucmc(ig,l) = taucmcl(ig,iplon,l)

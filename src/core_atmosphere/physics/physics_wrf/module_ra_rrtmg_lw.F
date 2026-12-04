@@ -11669,7 +11669,6 @@ contains
                       uradg, dradg, clruradg, clrdradg, atransg, atotg, bbugasg, bbutotg, &
                          semiss, plankbnd, secdiff, &
                 pwvcm, ncbands, laytrop)
-      !$acc routine seq
 
 ! -------- Description --------
 
@@ -12208,7 +12207,7 @@ contains
               nlayers, pavel, pz, tavel, tz, tbound, semiss, coldry, &
               wkl, wbrodl, wx, pwvcm, inflag, iceflag, liqflag, &
               cldfmc, taucmc, ciwpmc, clwpmc, cswpmc, reicmc, relqmc, resnmc, taua)
-      !$acc routine seq
+      !$acc routine vector
 !***************************************************************************
 !
 !  Input atmospheric profile from GCM, and prepare it for use in RRTMG_LW.
@@ -12402,6 +12401,7 @@ contains
 
       pz(0) = plev(iplon,1)
       tz(0) = tlev(iplon,1)
+      !$acc loop seq
       do l = 1, nlayers
          pavel(l) = play(iplon,l)
          tavel(l) = tlay(iplon,l)
@@ -12424,6 +12424,7 @@ contains
       enddo
 
 ! Set cross section molecule amounts from input; convert to vmr if necessary
+      !$acc loop vector
       do l=1, nlayers
          wx(1,l) = ccl4vmr(iplon,l)
          wx(2,l) = cfc11vmr(iplon,l)
@@ -12462,6 +12463,7 @@ contains
 ! convert to molec/cm2 based on coldry for use in rrtm.  also, compute precipitable
 ! water vapor for diffusivity angle adjustments in rtrn and rtrnmr.
 
+      !$acc loop seq
       do l = 1, nlayers
          summol = 0.0_rb
          do imol = 2, nmol
@@ -12485,6 +12487,7 @@ contains
 
 ! Set spectral surface emissivity for each longwave band.  
 
+      !$acc loop vector
       do n=1,nbndlw
          semiss(n) = emis(iplon,n)
 !          semiss(n) = 1.0_rb
@@ -12494,6 +12497,7 @@ contains
 ! modify to reverse layer indexing here if necessary.
 
      if (iaer .ge. 1) then
+        !$acc loop vector
         do l = 1, nlayers
            do ib = 1, nbndlw
               taua(l,ib) = tauaer(iplon,l,ib)
@@ -12513,6 +12517,7 @@ contains
 ! For GCM input, incoming reicmcl is defined based on selected ice parameterization (inflglw)
 
          do l = 1, nlayers
+            !$acc loop vector
             do ig = 1, ngptlw
                cldfmc(ig,l) = cldfmcl(ig,iplon,l)
                taucmc(ig,l) = taucmcl(ig,iplon,l)
@@ -12550,6 +12555,8 @@ use parrrtm, only : nbndlw, ngptlw, mxmol, maxxsec, mxlay
 use rrtmg_lw_init, only: rrtmg_lw_ini
 use rrtmg_lw_rad, only: rrtmg_lw
 use rrtmg_lw_rtrnmc, only: rtrnmc
+use rrtmg_lw_rad, only: inatm
+use rrtmg_lw_setcoef, only: setcoef
 use rrtmg_lw_taumol, only: taumol
 use rrtmg_lw_cldprmc, only: cldprmc
 use rrlw_wvn, only: ngb
@@ -12689,8 +12696,8 @@ CONTAINS
 !    GPU they are allocated for a chunk of columns (one gang per column, column index last); on the CPU, one column
 !    is used at a time:
  integer:: icol,ncw,nlw
- integer:: ncbands,laytrop,ig
- real:: pwvcm
+ integer:: ncbands,laytrop,ig,inflag,iceflag,liqflag
+ real:: pwvcm,tbound
  real,dimension(:,:,:),allocatable:: lwr         !(0:nlw,73,ncw) 1-d real work arrays.
  real,dimension(:,:,:,:),allocatable:: lwp       !(1,0:nlw,3,ncw) pmid, cldf, and alpha of the McICA generator.
  integer,dimension(:,:,:),allocatable:: lwi      !(0:nlw,11,ncw) 1-d integer work arrays.
@@ -12861,7 +12868,8 @@ CONTAINS
 !$acc private(cliqwp,cicewp,csnowp,reliq,reice,resnow,emis,tten1d,cldfra1d,dz1d,p1d,t1d) &
 !$acc private(qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d,o3clim1d,nb,nlay) &
 !$acc private(iplon,irng,permuteseed,pcols,pver,idx_rei,k,kk,n,corr,gliqwp,gicewp) &
-!$acc private(icol,ncbands,pwvcm,laytrop,ig,gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
+!$acc private(icol,ncbands,pwvcm,laytrop,ig,inflag,iceflag,liqflag,tbound) &
+!$acc private(gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
 !$acc firstprivate(icld,inflglw,iceflglw,liqflglw,calc_clean_atm_diag) &
 !$acc firstprivate(co2,ch4,n2o,cfc11,cfc12,cfc22,ccl4,o2,amdw,amdo,amdo2)
 !--- latitude loop:
@@ -13305,6 +13313,31 @@ CONTAINS
 
 
        !--- CALL TO THE RRTMG LONG WAVE RADIATION MODEL:
+#if defined(_OPENACC)
+       !--- on the GPU, the steps of rrtmg_lw are done here: inatm (a vector routine) and setcoef (seq); cldprmc, taumol,
+       !    and rtrnmc are called below:
+       call inatm(1, nlay, icld, 10, play, plev, tlay, tlev, tsfc, h2ovmr, o3vmr, co2vmr, ch4vmr, n2ovmr, o2vmr, &
+                   cfc11vmr, cfc12vmr, cfc22vmr, ccl4vmr, emis, inflglw, iceflglw, liqflglw, cldfmcl, taucmcl, &
+                   ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, tauaer, nlayers, lwr(:,1,icol), &
+                   lwr(:,3,icol), lwr(:,2,icol), lwr(:,4,icol), tbound, lwr(:,71,icol), lwr(:,5,icol), &
+                   lwkl(:,:,icol), lwr(:,6,icol), lwx(:,:,icol), pwvcm, inflag, iceflag, liqflag, lwgg(:,:,1,icol), &
+                   lwgg(:,:,5,icol), lwgg(:,:,2,icol), lwgg(:,:,3,icol), lwgg(:,:,4,icol), lwr(:,39,icol), &
+                   lwr(:,38,icol), lwr(:,40,icol), lwb(:,:,1,icol))
+       call setcoef(nlayers, 1, lwr(:,1,icol), lwr(:,2,icol), lwr(:,4,icol), tbound, lwr(:,71,icol), lwr(:,5,icol), &
+                   lwkl(:,:,icol), lwr(:,6,icol), laytrop, lwi(:,1,icol), lwi(:,2,icol), lwi(:,3,icol), &
+                   lwb(:,:,2,icol), lwb(:,:,3,icol), lwr(:,72,icol), lwr(:,7,icol), lwr(:,8,icol), lwr(:,9,icol), &
+                   lwr(:,10,icol), lwr(:,11,icol), lwr(:,12,icol), lwr(:,13,icol), lwr(:,14,icol), lwr(:,22,icol), &
+                   lwr(:,23,icol), lwr(:,24,icol), lwr(:,25,icol), lwr(:,26,icol), lwr(:,27,icol), lwr(:,28,icol), &
+                   lwr(:,29,icol), lwr(:,30,icol), lwr(:,31,icol), lwr(:,32,icol), lwr(:,33,icol), lwr(:,34,icol), &
+                   lwr(:,35,icol), lwr(:,36,icol), lwr(:,37,icol), lwr(:,15,icol), lwr(:,16,icol), lwi(:,4,icol), &
+                   lwr(:,17,icol), lwr(:,18,icol), lwi(:,5,icol), lwr(:,19,icol), lwr(:,20,icol), lwr(:,21,icol), &
+                   lwi(:,6,icol))
+       !$acc loop seq
+       do k = 0, nlay
+          lwr(k,49,icol) = 0.0
+          lwr(k,50,icol) = 0.0
+       enddo
+#else
        call rrtmg_lw &
                   (ncol    , nlay    , icld     , play     , plev     , tlay    , &
                    tlev    , tsfc    , h2ovmr   , o3vmr    , co2vmr   , ch4vmr  , &
@@ -13343,6 +13376,7 @@ CONTAINS
                    atransg=lwrg(:,:,5,icol), atotg=lwrg(:,:,6,icol), bbugasg=lwrg(:,:,7,icol), bbutotg=lwrg(:,:,8,icol), &
                       semiss=lwr(:,71,icol), plankbnd=lwr(:,72,icol), secdiff=lwr(:,73,icol), &
                    pwvcm=pwvcm, ncbands=ncbands, laytrop=laytrop)
+#endif
 
 #if defined(_OPENACC)
        !--- on the GPU, cldprmc is a vector routine (one vector lane per g-point) called here rather than from rrtmg_lw:
