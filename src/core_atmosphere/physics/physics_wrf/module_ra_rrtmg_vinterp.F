@@ -20,6 +20,7 @@
 
 !=================================================================================================================
  subroutine vinterp_ozn (lchnk, ncol, pcols, pver, pmid_in, pin_in, levsiz, ozmix_in, o3vmr_out)
+ !$acc routine seq
 !--------------------------------------------------------------------------------------------------
 ! 
 ! Purpose: Interpolate ozone from current time-interpolated values to model levels
