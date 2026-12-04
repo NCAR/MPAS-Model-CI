@@ -2662,11 +2662,23 @@ contains
             endif
 
             ! generate random numbers
+#if defined(_OPENACC)
+            do ilev = 2,nlay
+               do i = 1, ncol
+                  do isubcol = 1, nsubcol
+                     if (CDF2(isubcol,i,ilev) < alpha(i,ilev)) then
+                        CDF(isubcol,i,ilev) = CDF(isubcol,i,ilev-1)
+                     endif
+                  enddo
+               enddo
+            enddo
+#else
             do ilev = 2,nlay
                where (CDF2(:, :, ilev) < spread(alpha (:,ilev), dim=1, nCopies=nsubcol) )
                   CDF(:,:,ilev) = CDF(:,:,ilev-1)
                end where
             end do
+#endif
 
          case(5)
        ! Exponential_Random overlap: transition from maximum to random cloud overlap increases
@@ -2713,19 +2725,42 @@ contains
           enddo
        endif
        ! generate vertical correlations in random number arrays - bottom to top
+#if defined(_OPENACC)
+       do ilev = 2,nlay
+          do i = 1, ncol
+             do isubcol = 1, nsubcol
+                if (CDF2(isubcol,i,ilev) < alpha(i,ilev)) then
+                   CDF(isubcol,i,ilev) = CDF(isubcol,i,ilev-1)
+                endif
+             enddo
+          enddo
+       enddo
+#else
        do ilev = 2,nlay
           where (CDF2(:, :, ilev) < spread(alpha (:,ilev), dim=1, nCopies=nsubcol) )
              CDF(:,:,ilev) = CDF(:,:,ilev-1)
           end where
        end do
+#endif
 
       end select
 
  
 ! -- generate subcolumns for homogeneous clouds -----
+!--- explicit loops on the GPU: spread creates a temporary array that is allocated on the device heap for every layer:
+#if defined(_OPENACC)
+      do ilev = 1,nlay
+         do i = 1, ncol
+            do isubcol = 1, nsubcol
+               iscloudy(isubcol,i,ilev) = (CDF(isubcol,i,ilev) >= 1._rb - cldf(i,ilev))
+            enddo
+         enddo
+      enddo
+#else
       do ilev = 1,nlay
          iscloudy(:,:,ilev) = (CDF(:,:,ilev) >= 1._rb - spread(cldf(:,ilev), dim=1, nCopies=nsubcol) )
       enddo
+#endif
 
 ! where the subcolumn is cloudy, the subcolumn cloud fraction is 1;
 ! where the subcolumn is not cloudy, the subcolumn cloud fraction is 0;
@@ -3195,8 +3230,10 @@ contains
                         pwvcm, fracs, taut, &
                         totuflux, totdflux, fnet, htr, &
                         totuclfl, totdclfl, fnetc, htrc, atot, atrans, bbugas, bbutot, clrurad, clrdrad, &
-                           uflux, dflux, urad, drad, uclfl, dclfl, icldlyr)
-      !$acc routine seq
+                           uflux, dflux, urad, drad, uclfl, dclfl, icldlyr, abscld, efclfrac, odcld, &
+                              uradg, dradg, clruradg, clrdradg, atransg, atotg, bbugasg, bbutotg, &
+                                 secdiff)
+      !$acc routine vector
 !-----------------------------------------------------------------------------
 !
 !  Original version:   E. J. Mlawer, et al. RRTM_V3.0
@@ -3269,24 +3306,33 @@ contains
 
 ! ----- Local -----
 ! Declarations for radiative transfer
-      real(kind=rb) :: abscld(nlayers,ngptlw)
+      real(kind=rb), intent(inout) :: abscld(:,:)
       real(kind=rb), intent(inout) :: atot(:)
       real(kind=rb), intent(inout) :: atrans(:)
       real(kind=rb), intent(inout) :: bbugas(:)
       real(kind=rb), intent(inout) :: bbutot(:)
       real(kind=rb), intent(inout) :: clrurad(0:)
       real(kind=rb), intent(inout) :: clrdrad(0:)
-      real(kind=rb) :: efclfrac(nlayers,ngptlw)
+      real(kind=rb), intent(inout) :: efclfrac(:,:)
       real(kind=rb), intent(inout) :: uflux(0:)
       real(kind=rb), intent(inout) :: dflux(0:)
       real(kind=rb), intent(inout) :: urad(0:)
       real(kind=rb), intent(inout) :: drad(0:)
       real(kind=rb), intent(inout) :: uclfl(0:)
       real(kind=rb), intent(inout) :: dclfl(0:)
-      real(kind=rb) :: odcld(nlayers,ngptlw)
+      real(kind=rb), intent(inout) :: odcld(:,:)
+! Work arrays of the GPU version (one value per g-point and level):
+      real(kind=rb), intent(inout) :: uradg(:,0:)
+      real(kind=rb), intent(inout) :: dradg(:,0:)
+      real(kind=rb), intent(inout) :: clruradg(:,0:)
+      real(kind=rb), intent(inout) :: clrdradg(:,0:)
+      real(kind=rb), intent(inout) :: atransg(:,:)
+      real(kind=rb), intent(inout) :: atotg(:,:)
+      real(kind=rb), intent(inout) :: bbugasg(:,:)
+      real(kind=rb), intent(inout) :: bbutotg(:,:)
 
 
-      real(kind=rb) :: secdiff(nbndlw)                 ! secant of diffusivity angle
+      real(kind=rb), intent(inout) :: secdiff(:)                 ! secant of diffusivity angle
       real(kind=rb) :: transcld, radld, radclrd, plfrac, blay, dplankup, dplankdn
       real(kind=rb) :: odepth, odtot, odepth_rec, odtot_rec, gassrc
       real(kind=rb) :: tblind, tfactot, bbd, bbdtot, tfacgas, transc, tausfac
@@ -3359,6 +3405,213 @@ contains
 
 
 !jm not thread safe      hvrrtc = '$Revision: 1.3 $'
+
+#if defined(_OPENACC)
+!--- GPU version: the g-points are independent until the spectral sums, so each g-point (vector lane) does its
+!    own downward and upward pass and stores its radiances in uradg, dradg, clruradg, and clrdradg. the sums over the
+!    g-points of each band and over the bands are then done for each level in the same order as in the CPU version
+!    below. this version assumes istart = 1 and iend = nbndlw (iout is not used).
+
+      do ibnd = 1,nbndlw
+         if (ibnd.eq.1 .or. ibnd.eq.4 .or. ibnd.ge.10) then
+           secdiff(ibnd) = 1.66_rb
+         else
+           secdiff(ibnd) = a0(ibnd) + a1(ibnd)*exp(a2(ibnd)*pwvcm)
+           if (secdiff(ibnd) .gt. 1.80_rb) secdiff(ibnd) = 1.80_rb
+           if (secdiff(ibnd) .lt. 1.50_rb) secdiff(ibnd) = 1.50_rb
+         endif
+      enddo
+
+!$acc loop vector private(ig,ib,transcld)
+      do lay = 1, nlayers
+         icldlyr(lay) = 0
+         do ig = 1, ngptlw
+            if (cldfmc(ig,lay) .eq. 1._rb) then
+               ib = ngb(ig)
+               odcld(lay,ig) = secdiff(ib) * taucmc(ig,lay)
+               transcld = exp(-odcld(lay,ig))
+               abscld(lay,ig) = 1._rb - transcld
+               efclfrac(lay,ig) = abscld(lay,ig) * cldfmc(ig,lay)
+               icldlyr(lay) = 1
+            else
+               odcld(lay,ig) = 0.0_rb
+               abscld(lay,ig) = 0.0_rb
+               efclfrac(lay,ig) = 0.0_rb
+            endif
+         enddo
+      enddo
+
+!$acc loop vector private(iband,radld,radclrd,iclddn,lev,plfrac,blay,dplankup,dplankdn,odepth,odtot,odepth_rec, &
+!$acc odtot_rec,gassrc,tblind,tfactot,bbd,bbdtot,tfacgas,transc,tausfac,ittot,itgas,itr,rad0,reflect,radlu,radclru)
+      do igc = 1, ngptlw
+         iband = ngb(igc)
+         radld = 0._rb
+         radclrd = 0._rb
+         iclddn = 0
+         dradg(igc,nlayers) = 0._rb
+         clrdradg(igc,nlayers) = 0._rb
+         do lev = nlayers, 1, -1
+               plfrac = fracs(lev,igc)
+               blay = planklay(lev,iband)
+               dplankup = planklev(lev,iband) - blay
+               dplankdn = planklev(lev-1,iband) - blay
+               odepth = secdiff(iband) * taut(lev,igc)
+               if (odepth .lt. 0.0_rb) odepth = 0.0_rb
+               if (icldlyr(lev).eq.1) then
+                  iclddn = 1
+                  odtot = odepth + odcld(lev,igc)
+                  if (odtot .lt. 0.06_rb) then
+                     atransg(igc,lev) = odepth - 0.5_rb*odepth*odepth
+                     odepth_rec = rec_6*odepth
+                     gassrc = plfrac*(blay+dplankdn*odepth_rec)*atransg(igc,lev)
+                     atotg(igc,lev) =  odtot - 0.5_rb*odtot*odtot
+                     odtot_rec = rec_6*odtot
+                     bbdtot =  plfrac * (blay+dplankdn*odtot_rec)
+                     bbd = plfrac*(blay+dplankdn*odepth_rec)
+                     radld = radld - radld * (atransg(igc,lev) + &
+                         efclfrac(lev,igc) * (1. - atransg(igc,lev))) + &
+                         gassrc + cldfmc(igc,lev) * &
+                         (bbdtot * atotg(igc,lev) - gassrc)
+                     dradg(igc,lev-1) = radld
+                     bbugasg(igc,lev) =  plfrac * (blay+dplankup*odepth_rec)
+                     bbutotg(igc,lev) =  plfrac * (blay+dplankup*odtot_rec)
+                  elseif (odepth .le. 0.06_rb) then
+                     atransg(igc,lev) = odepth - 0.5_rb*odepth*odepth
+                     odepth_rec = rec_6*odepth
+                     gassrc = plfrac*(blay+dplankdn*odepth_rec)*atransg(igc,lev)
+                     odtot = odepth + odcld(lev,igc)
+                     tblind = odtot/(bpade+odtot)
+                     ittot = tblint*tblind + 0.5_rb
+                     tfactot = tfn_tbl(ittot)
+                     bbdtot = plfrac * (blay + tfactot*dplankdn)
+                     bbd = plfrac*(blay+dplankdn*odepth_rec)
+                     atotg(igc,lev) = 1. - exp_tbl(ittot)
+                     radld = radld - radld * (atransg(igc,lev) + &
+                         efclfrac(lev,igc) * (1._rb - atransg(igc,lev))) + &
+                         gassrc + cldfmc(igc,lev) * &
+                         (bbdtot * atotg(igc,lev) - gassrc)
+                     dradg(igc,lev-1) = radld
+                     bbugasg(igc,lev) = plfrac * (blay + dplankup*odepth_rec)
+                     bbutotg(igc,lev) = plfrac * (blay + tfactot * dplankup)
+                  else
+                     tblind = odepth/(bpade+odepth)
+                     itgas = tblint*tblind+0.5_rb
+                     odepth = tau_tbl(itgas)
+                     atransg(igc,lev) = 1._rb - exp_tbl(itgas)
+                     tfacgas = tfn_tbl(itgas)
+                     gassrc = atransg(igc,lev) * plfrac * (blay + tfacgas*dplankdn)
+                     odtot = odepth + odcld(lev,igc)
+                     tblind = odtot/(bpade+odtot)
+                     ittot = tblint*tblind + 0.5_rb
+                     tfactot = tfn_tbl(ittot)
+                     bbdtot = plfrac * (blay + tfactot*dplankdn)
+                     bbd = plfrac*(blay+tfacgas*dplankdn)
+                     atotg(igc,lev) = 1._rb - exp_tbl(ittot)
+                  radld = radld - radld * (atransg(igc,lev) + &
+                    efclfrac(lev,igc) * (1._rb - atransg(igc,lev))) + &
+                    gassrc + cldfmc(igc,lev) * &
+                    (bbdtot * atotg(igc,lev) - gassrc)
+                  dradg(igc,lev-1) = radld
+                  bbugasg(igc,lev) = plfrac * (blay + tfacgas * dplankup)
+                  bbutotg(igc,lev) = plfrac * (blay + tfactot * dplankup)
+                  endif
+               else
+                  if (odepth .le. 0.06_rb) then
+                     atransg(igc,lev) = odepth-0.5_rb*odepth*odepth
+                     odepth = rec_6*odepth
+                     bbd = plfrac*(blay+dplankdn*odepth)
+                     bbugasg(igc,lev) = plfrac*(blay+dplankup*odepth)
+                  else
+                     tblind = odepth/(bpade+odepth)
+                     itr = tblint*tblind+0.5_rb
+                     transc = exp_tbl(itr)
+                     atransg(igc,lev) = 1._rb-transc
+                     tausfac = tfn_tbl(itr)
+                     bbd = plfrac*(blay+tausfac*dplankdn)
+                     bbugasg(igc,lev) = plfrac * (blay + tausfac * dplankup)
+                  endif
+                  radld = radld + (bbd-radld)*atransg(igc,lev)
+                  dradg(igc,lev-1) = radld
+               endif
+                  if (iclddn.eq.1) then
+                     radclrd = radclrd + (bbd-radclrd) * atransg(igc,lev)
+                     clrdradg(igc,lev-1) = radclrd
+                  else
+                     radclrd = radld
+                     clrdradg(igc,lev-1) = dradg(igc,lev-1)
+                  endif
+            enddo
+         rad0 = fracs(1,igc) * plankbnd(iband)
+         reflect = 1._rb - semiss(iband)
+         radlu = rad0 + reflect * radld
+         radclru = rad0 + reflect * radclrd
+         uradg(igc,0) = radlu
+         clruradg(igc,0) = radclru
+         do lev = 1, nlayers
+            if (icldlyr(lev) .eq. 1) then
+               gassrc = bbugasg(igc,lev) * atransg(igc,lev)
+               radlu = radlu - radlu * (atransg(igc,lev) + &
+                   efclfrac(lev,igc) * (1._rb - atransg(igc,lev))) + &
+                   gassrc + cldfmc(igc,lev) * &
+                   (bbutotg(igc,lev) * atotg(igc,lev) - gassrc)
+               uradg(igc,lev) = radlu
+            else
+               radlu = radlu + (bbugasg(igc,lev)-radlu)*atransg(igc,lev)
+               uradg(igc,lev) = radlu
+            endif
+               if (iclddn.eq.1) then
+                  radclru = radclru + (bbugasg(igc,lev)-radclru)*atransg(igc,lev)
+                  clruradg(igc,lev) = radclru
+               else
+                  radclru = radlu
+                  clruradg(igc,lev) = uradg(igc,lev)
+               endif
+         enddo
+      enddo
+
+!$acc loop vector private(iband,igc,radlu,radld,radclru,radclrd)
+      do lev = 0, nlayers
+         totuflux(lev) = 0.0_rb
+         totdflux(lev) = 0.0_rb
+         totuclfl(lev) = 0.0_rb
+         totdclfl(lev) = 0.0_rb
+!$acc loop seq
+         do iband = istart, iend
+            radlu = 0.0_rb
+            radld = 0.0_rb
+            radclru = 0.0_rb
+            radclrd = 0.0_rb
+!$acc loop seq
+            do igc = 1, ngptlw
+               if (ngb(igc) .eq. iband) then
+                  radlu = radlu + uradg(igc,lev)
+                  radld = radld + dradg(igc,lev)
+                  radclru = radclru + clruradg(igc,lev)
+                  radclrd = radclrd + clrdradg(igc,lev)
+               endif
+            enddo
+            totuflux(lev) = totuflux(lev) + radlu*wtdiff * delwave(iband)
+            totdflux(lev) = totdflux(lev) + radld*wtdiff * delwave(iband)
+            totuclfl(lev) = totuclfl(lev) + radclru*wtdiff * delwave(iband)
+            totdclfl(lev) = totdclfl(lev) + radclrd*wtdiff * delwave(iband)
+         enddo
+         totuflux(lev) = totuflux(lev) * fluxfac
+         totdflux(lev) = totdflux(lev) * fluxfac
+         fnet(lev) = totuflux(lev) - totdflux(lev)
+         totuclfl(lev) = totuclfl(lev) * fluxfac
+         totdclfl(lev) = totdclfl(lev) * fluxfac
+         fnetc(lev) = totuclfl(lev) - totdclfl(lev)
+      enddo
+
+!$acc loop vector private(l)
+      do lev = 1, nlayers
+         l = lev - 1
+         htr(l)=heatfac*(fnet(l)-fnet(lev))/(pz(l)-pz(lev)) 
+         htrc(l)=heatfac*(fnetc(l)-fnetc(lev))/(pz(l)-pz(lev)) 
+      enddo
+      htr(nlayers) = 0.0_rb
+      htrc(nlayers) = 0.0_rb
+#else
 
       do ibnd = 1,nbndlw
          if (ibnd.eq.1 .or. ibnd.eq.4 .or. ibnd.ge.10) then
@@ -3629,6 +3882,7 @@ contains
       htr(nlayers) = 0.0_rb
       htrc(nlayers) = 0.0_rb
 
+#endif
       end subroutine rtrnmc
 
       end module rrtmg_lw_rtrnmc
@@ -11367,7 +11621,11 @@ contains
                 rat_h2on2o, rat_h2on2o_1, rat_h2och4, rat_h2och4_1, rat_n2oco2, rat_n2oco2_1, rat_o3co2, &
                 rat_o3co2_1, relqmc, reicmc, resnmc, totuflux, totdflux, fnet, htr, totuclfl, totdclfl, &
                 fnetc, htrc, totuclnlfl, totdclnlfl, fnetcln, htrcln, atot, atrans, bbugas, bbutot, clrurad, &
-                clrdrad, uflux, dflux, urad, drad, uclfl, dclfl, icldlyr)
+                clrdrad, uflux, dflux, urad, drad, uclfl, dclfl, icldlyr, fracs, taug, taut, cldfmc, ciwpmc, &
+                   clwpmc, cswpmc, taucmc, abscld, efclfrac, odcld, &
+                      uradg, dradg, clruradg, clrdradg, atransg, atotg, bbugasg, bbutotg, &
+                         semiss, plankbnd, secdiff, &
+                pwvcm, ncbands)
       !$acc routine seq
 
 ! -------- Description --------
@@ -11596,11 +11854,11 @@ contains
       real(kind=rb), intent(inout) :: wbrodl(:)         ! broadening gas column density (mol/cm2)
       real(kind=rb), intent(inout) :: wkl(:,:)      ! molecular amounts (mol/cm-2)
       real(kind=rb), intent(inout) :: wx(:,:)     ! cross-section amounts (mol/cm-2)
-      real(kind=rb) :: pwvcm                  ! precipitable water vapor (cm)
-      real(kind=rb) :: semiss(nbndlw)         ! lw surface emissivity
-      real(kind=rb) :: fracs(nlay+1,ngptlw)   ! 
-      real(kind=rb) :: taug(nlay+1,ngptlw)    ! gaseous optical depths
-      real(kind=rb) :: taut(nlay+1,ngptlw)    ! gaseous + aerosol optical depths
+      real(kind=rb), intent(inout) :: pwvcm                  ! precipitable water vapor (cm)
+      real(kind=rb), intent(inout) :: semiss(:)         ! lw surface emissivity
+      real(kind=rb), intent(inout) :: fracs(:,:)   ! 
+      real(kind=rb), intent(inout) :: taug(:,:)    ! gaseous optical depths
+      real(kind=rb), intent(inout) :: taut(:,:)    ! gaseous + aerosol optical depths
 
       real(kind=rb), intent(inout) :: taua(:,:)    ! aerosol optical depth
 !      real(kind=rb) :: ssaa(nlay+1,nbndlw)   ! aerosol single scattering albedo
@@ -11617,7 +11875,7 @@ contains
       integer(kind=im), intent(inout) :: jt1(:)         ! lookup table index 
       real(kind=rb), intent(inout) :: planklay(:,:)! 
       real(kind=rb), intent(inout) :: planklev(0:,:)! 
-      real(kind=rb) :: plankbnd(nbndlw)       ! 
+      real(kind=rb), intent(inout) :: plankbnd(:)       ! 
 
       real(kind=rb), intent(inout) :: colh2o(:)         ! column amount (h2o)
       real(kind=rb), intent(inout) :: colco2(:)         ! column amount (co2)
@@ -11652,20 +11910,20 @@ contains
                          rat_o3co2(:),rat_o3co2_1(:)
 
 ! Atmosphere/clouds - cldprop
-      integer(kind=im) :: ncbands             ! number of cloud spectral bands
+      integer(kind=im), intent(inout) :: ncbands             ! number of cloud spectral bands
       integer(kind=im) :: inflag              ! flag for cloud property method
       integer(kind=im) :: iceflag             ! flag for ice cloud properties
       integer(kind=im) :: liqflag             ! flag for liquid cloud properties
 
 ! Atmosphere/clouds - cldprmc [mcica]
-      real(kind=rb) :: cldfmc(ngptlw,nlay+1)  ! cloud fraction [mcica]
-      real(kind=rb) :: ciwpmc(ngptlw,nlay+1)  ! in-cloud ice water path [mcica]
-      real(kind=rb) :: clwpmc(ngptlw,nlay+1)  ! in-cloud liquid water path [mcica]
-      real(kind=rb) :: cswpmc(ngptlw,nlay+1)  ! in-cloud snow path [mcica]
+      real(kind=rb), intent(inout) :: cldfmc(:,:)  ! cloud fraction [mcica]
+      real(kind=rb), intent(inout) :: ciwpmc(:,:)  ! in-cloud ice water path [mcica]
+      real(kind=rb), intent(inout) :: clwpmc(:,:)  ! in-cloud liquid water path [mcica]
+      real(kind=rb), intent(inout) :: cswpmc(:,:)  ! in-cloud snow path [mcica]
       real(kind=rb), intent(inout) :: relqmc(:)         ! liquid particle effective radius (microns)
       real(kind=rb), intent(inout) :: reicmc(:)         ! ice particle effective size (microns)
       real(kind=rb), intent(inout) :: resnmc(:)         ! snow particle effective size (microns)
-      real(kind=rb) :: taucmc(ngptlw,nlay+1)  ! in-cloud optical depth [mcica]
+      real(kind=rb), intent(inout) :: taucmc(:,:)  ! in-cloud optical depth [mcica]
 !      real(kind=rb) :: ssacmc(ngptlw,nlay+1) ! in-cloud single scattering albedo [mcica]
                                               !   for future expansion 
                                               !   (lw scattering not yet available)
@@ -11702,6 +11960,18 @@ contains
       real(kind=rb), intent(inout) :: uclfl(0:)
       real(kind=rb), intent(inout) :: dclfl(0:)
       integer(kind=im), intent(inout) :: icldlyr(:)
+      real(kind=rb), intent(inout) :: abscld(:,:)
+      real(kind=rb), intent(inout) :: efclfrac(:,:)
+      real(kind=rb), intent(inout) :: odcld(:,:)
+      real(kind=rb), intent(inout) :: uradg(:,0:)
+      real(kind=rb), intent(inout) :: dradg(:,0:)
+      real(kind=rb), intent(inout) :: clruradg(:,0:)
+      real(kind=rb), intent(inout) :: clrdradg(:,0:)
+      real(kind=rb), intent(inout) :: atransg(:,:)
+      real(kind=rb), intent(inout) :: atotg(:,:)
+      real(kind=rb), intent(inout) :: bbugasg(:,:)
+      real(kind=rb), intent(inout) :: bbutotg(:,:)
+      real(kind=rb), intent(inout) :: secdiff(:)
 
 ! Initializations
 
@@ -11828,7 +12098,11 @@ contains
                      totuclnlfl, totdclnlfl, fnetcln, htrcln, &
                      totuclfl, totdclfl, fnetc, htrc, atot=atot, atrans=atrans, bbugas=bbugas, bbutot=bbutot, &
                         clrurad=clrurad, clrdrad=clrdrad, uflux=uflux, dflux=dflux, urad=urad, drad=drad, &
-                        uclfl=uclfl, dclfl=dclfl, icldlyr=icldlyr)
+                        uclfl=uclfl, dclfl=dclfl, icldlyr=icldlyr, abscld=abscld, efclfrac=efclfrac, &
+                           odcld=odcld, &
+                        uradg=uradg, dradg=dradg, clruradg=clruradg, clrdradg=clrdradg, atransg=atransg, &
+                        atotg=atotg, bbugasg=bbugasg, bbutotg=bbutotg, &
+                           secdiff=secdiff)
          else
             do k = 0, nlayers
                 totuclnlfl(k) = 0.0
@@ -11841,13 +12115,19 @@ contains
             totdclnlfl(k) = 0.0
          end do
 #endif
+#if !defined(_OPENACC)
+!--- on the GPU, rtrnmc (a vector routine) and the transfer of the fluxes are called from rrtmg_lwrad.
          call rtrnmc(nlayers, istart, iend, iout, pz, semiss, ncbands, &
                      cldfmc, taucmc, planklay, planklev, plankbnd, &
                      pwvcm, fracs, taut, &
                      totuflux, totdflux, fnet, htr, &
                      totuclfl, totdclfl, fnetc, htrc, atot=atot, atrans=atrans, bbugas=bbugas, bbutot=bbutot, &
                         clrurad=clrurad, clrdrad=clrdrad, uflux=uflux, dflux=dflux, urad=urad, drad=drad, &
-                        uclfl=uclfl, dclfl=dclfl, icldlyr=icldlyr)
+                        uclfl=uclfl, dclfl=dclfl, icldlyr=icldlyr, abscld=abscld, efclfrac=efclfrac, &
+                           odcld=odcld, &
+                        uradg=uradg, dradg=dradg, clruradg=clruradg, clrdradg=clrdradg, atransg=atransg, &
+                        atotg=atotg, bbugasg=bbugasg, bbutotg=bbutotg, &
+                           secdiff=secdiff)
 
 !  Transfer up and down fluxes and heating rate to output arrays.
 !  Vertical indexing goes from bottom to top; reverse here for GCM if necessary.
@@ -11864,6 +12144,7 @@ contains
             hr(iplon,k+1) = htr(k)
             hrc(iplon,k+1) = htrc(k)
          enddo
+#endif
 
       enddo
 
@@ -12219,6 +12500,7 @@ use module_ra_rrtmg_vinterp,only: vinterp_ozn
 use parrrtm, only : nbndlw, ngptlw, mxmol, maxxsec
 use rrtmg_lw_init, only: rrtmg_lw_ini
 use rrtmg_lw_rad, only: rrtmg_lw
+use rrtmg_lw_rtrnmc, only: rtrnmc
 use mcica_subcol_gen_lw, only: mcica_subcol_lw
 
     real retab(95)
@@ -12355,10 +12637,16 @@ CONTAINS
 !    are allocated once for all columns, with the column index first so that neighbouring GPU threads access
 !    neighbouring memory. on the CPU, one column is used at a time:
  integer:: icol,ncw,nlw
- real,dimension(:,:,:),allocatable:: lwr         !(ncw,0:nlw,70) 1-d real work arrays.
+ integer:: ncbands
+ real:: pwvcm
+ real,dimension(:,:,:),allocatable:: lwr         !(ncw,0:nlw,73) 1-d real work arrays.
  integer,dimension(:,:,:),allocatable:: lwi      !(ncw,0:nlw,11) 1-d integer work arrays.
  real,dimension(:,:,:),allocatable:: lwkl,lwx    !(ncw,mxmol,0:nlw) and (ncw,maxxsec,0:nlw).
  real,dimension(:,:,:,:),allocatable:: lwb       !(ncw,0:nlw,nbndlw,3) taua, planklay, and planklev.
+ real,dimension(:,:,:,:),allocatable:: lwgl     !(0:nlw,ngptlw,6,ncw) fracs, taug, taut, abscld, efclfrac, and odcld.
+ real,dimension(:,:,:,:),allocatable:: lwgg     !(ngptlw,0:nlw,5,ncw) cldfmc, ciwpmc, clwpmc, cswpmc, and taucmc.
+ real,dimension(:,:,:,:),allocatable:: lwrg     !(ngptlw,0:nlw,8,ncw) per g-point work arrays of rtrnmc (GPU).
+ integer:: nchunk,ic0,ic1
 
 #if defined(mpas)
 !MPAS specific (Dom Heinzeller):
@@ -12461,19 +12749,28 @@ CONTAINS
 !--- initialize option for the calculation of clean air upward and downward fluxes:
  calc_clean_atm_diag = 0
 
+!--- on the GPU, the columns are processed in chunks of at most 2048 columns to bound the size of the work arrays:
 #if defined(_OPENACC)
- ncw = (ite-its+1)*(jte-jts+1)
+ nchunk = min(2048,ite-its+1)
+ ncw = nchunk*(jte-jts+1)
 #else
+ nchunk = ite-its+1
  ncw = 1
 #endif
  nlw = NLAY_MAX+1
- allocate(lwr(ncw,0:nlw,70))
+ allocate(lwr(ncw,0:nlw,73))
  allocate(lwi(ncw,0:nlw,11))
  allocate(lwkl(ncw,mxmol,0:nlw))
  allocate(lwx(ncw,maxxsec,0:nlw))
  allocate(lwb(ncw,0:nlw,nbndlw,3))
+ allocate(lwgl(0:nlw,ngptlw,6,ncw))
+ allocate(lwgg(ngptlw,0:nlw,5,ncw))
+ allocate(lwrg(ngptlw,0:nlw,8,ncw))
 
-!$acc parallel loop gang vector collapse(2) &
+ chunk_loop: do ic0 = its,ite,nchunk
+ ic1 = min(ic0+nchunk-1,ite)
+
+!$acc parallel loop gang collapse(2) vector_length(32) &
 !$acc private(o3mmr,varint,plev,tlev,play,hlay,tlay,h2ovmr,o3vmr,co2vmr,o2vmr,ch4vmr) &
 !$acc private(n2ovmr,cfc11vmr,cfc12vmr,cfc22vmr,ccl4vmr,clwpth,ciwpth,cswpth,rel,rei,res,cldfrac) &
 !$acc private(relqmcl,reicmcl,resnmcl,uflx,dflx,uflxc,dflxc,uflxcln,dflxcln,hr,hrc,taucld) &
@@ -12481,17 +12778,17 @@ CONTAINS
 !$acc private(cliqwp,cicewp,csnowp,reliq,reice,resnow,emis,tten1d,cldfra1d,dz1d,p1d,t1d) &
 !$acc private(qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d,o3clim1d,nb,nlay) &
 !$acc private(iplon,irng,permuteseed,pcols,pver,idx_rei,k,kk,n,corr,gliqwp,gicewp) &
-!$acc private(icol,gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
+!$acc private(icol,ncbands,pwvcm,gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
 !$acc firstprivate(icld,inflglw,iceflglw,liqflglw,calc_clean_atm_diag) &
 !$acc firstprivate(co2,ch4,n2o,cfc11,cfc12,cfc22,ccl4,o2,amdw,amdo,amdo2)
 !--- latitude loop:
  j_loop: do j = jts,jte
 
 !--- longitude loop:
-    i_loop: do i = its,ite
+    i_loop: do i = ic0,ic1
 
 #if defined(_OPENACC)
-       icol = (j-jts)*(ite-its+1) + i-its+1
+       icol = (j-jts)*nchunk + i-ic0+1
 #else
        icol = 1
 #endif
@@ -12500,6 +12797,7 @@ CONTAINS
        lat = xlat(i,j)
 
        !--- set surface emissivity in each RRTMG longwave band:
+       !$acc loop seq
        do nb = 1, nbndlw
           emis(ncol,nb) = emiss(i,j)
        enddo
@@ -12508,11 +12806,13 @@ CONTAINS
 
        !--- INITIALIZE COLUMN SOUNDING (the call to the long wave radiation code is done one column at a time
        !    which is why we set ncol = 1 above):
+       !$acc loop seq
        do k = kts, kte+1
           pw1d(k) = p8w(i,k,j) / 100.
           tw1d(k) = t8w(i,k,j)
        enddo
 
+       !$acc loop seq
        do k = kts, kte
           p1d(k)      = p3d(i,k,j) / 100.
           dz1d(k)     = dz8w(i,k,j)
@@ -12530,6 +12830,7 @@ CONTAINS
 
        !--- initialize the local arrays containing the different cloud water and ice condenstates:
        if(icloud .gt. 0) then
+          !$acc loop seq
           do k = kts,kte
              if(present(qc3d)) qc1d(k) = amax1(qc3d(i,k,j),0.)
              if(present(qr3d)) qr1d(k) = amax1(qr3d(i,k,j),0.)
@@ -12541,6 +12842,7 @@ CONTAINS
        endif
 
        !--- initialize the local radiative heating rate:
+       !$acc loop seq
        do k = kts, kte
           tten1d(k) = 0.
        enddo
@@ -12557,7 +12859,9 @@ CONTAINS
 
        !--- initialize local arrays called in the calculation of the cloud optical properties and radiative
        !    fluxes:
+       !$acc loop seq
        do n = 1, ncol
+          !$acc loop seq
           do k = kts, kte
              reliq(ncol,k)  = 10.
              reice(ncol,k)  = 10.
@@ -12567,6 +12871,7 @@ CONTAINS
              csnowp(ncol,k) = 0.
           enddo
 
+          !$acc loop seq
           do k = 1, nlayers
              clwpth(n,k)  = 0.
              ciwpth(n,k)  = 0.
@@ -12606,6 +12911,7 @@ CONTAINS
        plev(ncol,1) = pw1d(1)
        tlev(ncol,1) = tw1d(1)
        tsfc(ncol)   = tsk(i,j)
+       !$acc loop seq
        do k = kts, kte
           plev(ncol,k+1)   = pw1d(k+1)
           tlev(ncol,k+1)   = tw1d(k+1)
@@ -12627,10 +12933,12 @@ CONTAINS
        !    icld=5 (exponential-random) overlap. fill in height array above model top using dz1d from top
        !    layer:
        dzsum = 0.
+       !$acc loop seq
        do k = kts, kte
           hlay(ncol,k) = dzsum + 0.5*dz1d(k)
           dzsum = dzsum + dz1d(k)
        enddo
+       !$acc loop seq
        do k = kte+1,nlayers
           hlay(ncol,k) = dzsum + 0.5*dz1d(kte)
           dzsum = dzsum + dz1d(kte)
@@ -12639,6 +12947,7 @@ CONTAINS
        !--- the sourcecode below follows Steven Cavallo's method to "fill" the atmospheric layers between the
        !    top of the model and the top of the atmosphere. check if the pressure at the top of the atmosphere
        !    is negative. if negative, set it to zero prior to the calculation of temperatures (tlev and tlay):
+       !$acc loop seq
        do k=kte+1,nlayers,1
           plev(ncol,k+1) = max(plev(ncol,k) - deltap, 0.00)
           play(ncol,k) = 0.5*(plev(ncol,k) + plev(ncol,k+1))
@@ -12651,8 +12960,10 @@ CONTAINS
        play(ncol,nlayers) =  0.5*(plev(ncol,nlayers) + plev(ncol,nlayers+1))
 
        !--- interpolate the table temperatures to column pressure levels:
+       !$acc loop seq
        do k = 1, nlayers+1, 1
           if(pprof(nproflevs) .lt. plev(ncol,k)) then
+             !$acc loop seq
              do kk = 2, nproflevs, 1       
                 if(pprof(kk) .lt. plev(ncol,k)) then           
                    klev = kk - 1
@@ -12676,6 +12987,7 @@ CONTAINS
        enddo                   
        
        !--- match the interpolated table temperature profile:
+       !$acc loop seq
        do k = kte+1, nlayers+1, 1
           tlev(ncol,k) = varint(k) + (tlev(ncol,kte) - varint(kte))
           !if(k .le. nlay) then
@@ -12684,6 +12996,7 @@ CONTAINS
        enddo
 
        !--- fill water vapor and chemical species volume mixing ratios, except ozone:
+       !$acc loop seq
        do k = kte+1, nlayers, 1
           h2ovmr(ncol,k)   = h2ovmr(ncol,kte) 
           co2vmr(ncol,k)   = co2vmr(ncol,kte) 
@@ -12699,14 +13012,17 @@ CONTAINS
        !--- initialize the ozone voume mixing ratio:
        call inirad(o3mmr,plev,kts,nlayers-1)
        if(o3input .eq. 2) then
+          !$acc loop seq
           do k = 1, noznlevels
              o3clim1d(k) = o3clim(i,k,j)
           enddo
           call vinterp_ozn(1,ncol,ncol,nlayers,play,pin,noznlevels,o3clim1d,o3mmr)
+          !$acc loop seq
           do k = kts,nlayers
              o3vmr(ncol,k) = o3mmr(k)
           enddo
        else
+          !$acc loop seq
           do k = kts,nlayers
              o3vmr(ncol,k) = o3mmr(k)*amdo
           enddo
@@ -12717,13 +13033,16 @@ CONTAINS
        !--- CALCULATE CLOUD OPTICAL PROPERTIES:
        if(inflglw .gt. 0) then 
 
+          !$acc loop seq
           do k = kts, kte
              cldfrac(ncol,k) = cldfra1d(k)
           enddo
 
           !--- zero out cloud optical properties here (not used when passing physical properties to rrtmg_lw as
           !    taucld is calculated in radiation:
+          !$acc loop seq
           do k = kts, kte
+             !$acc loop seq
              do nb = 1, nbndlw
                 taucld(nb,ncol,k) = 0.0
              enddo
@@ -12737,6 +13056,7 @@ CONTAINS
              !--- fill the effective radius for cloud water with that calculated in the Thompson cloud
              !    microphysics parameterization:
              inflglw = 3
+             !$acc loop seq
              do k = kts, kte
                 reliq(ncol,k) = max(2.5,re_cloud(i,k,j)*1.e6)
                 if(reliq(ncol,k).le.2.5 .and. cldfrac(ncol,k).gt.0. .and. &
@@ -12766,6 +13086,7 @@ CONTAINS
              !    microphysics parameterization:
              inflglw  = 4
              iceflglw = 4
+             !$acc loop seq
              do k = kts, kte
                 reice(ncol,k) = max(5.,re_ice(i,k,j)*1.e6)
                 if(reice(ncol,k).le.5. .and. cldfrac(ncol,k).gt.0.) then
@@ -12786,6 +13107,7 @@ CONTAINS
              call reicalc(ncol,pcols,pver,tlay,reice)
 
              if(iceflglw .eq. 3) then
+                !$acc loop seq
                 do k = kts, kte
                    reice(ncol,k) = reice(ncol,k) * 1.0315
                    reice(ncol,k) = min(140.0,reice(ncol,k))
@@ -12798,16 +13120,19 @@ CONTAINS
              !    microphysics parameterization:
              inflglw  = 5
              iceflglw = 5
+             !$acc loop seq
              do k = kts, kte
                 resnow(ncol,k) = max(10.,re_snow(i,k,j)*1.e6)
              enddo
           else
+             !$acc loop seq
              do k = kts, kte
                 resnow(ncol,k) = 10.
              enddo
           endif
 
           !--- calculate the cloud liquid water path in units of g/m2 below the model top:
+          !$acc loop seq
           do k = kts, kte
              gliqwp = qc1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0              !grid box liquid water path.
              cliqwp(ncol,k) = gliqwp / max(0.01,cldfrac(ncol,k))                   !in-cloud liquid water path.
@@ -12815,11 +13140,13 @@ CONTAINS
 
           !--- calculate the cloud ice path in units of g/m2 below the model top:
           if(iceflglw .eq. 3)then
+             !$acc loop seq
              do k = kts, kte
                 gicewp = (qi1d(k)+qs1d(k)) * pdel(ncol,k)*100.0 / gravmks * 1000.0 !grid box ice water path.
                 cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
              enddo
           elseif(iceflglw .ge. 4) then
+             !$acc loop seq
              do k = kts, kte
                 gicewp = qi1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0           !grid box ice water path.
                 cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
@@ -12828,6 +13155,7 @@ CONTAINS
 
           !--- calculate the snow path in units of g/m2 below the model top:
           if(iceflglw.eq.5)then
+              !$acc loop seq
               do k = kts, kte
                  snow_mass_factor = 1.0
                  if(resnow(ncol,k) .gt. 130.)then
@@ -12841,6 +13169,7 @@ CONTAINS
 
           !--- set the cloud physical property between the model top and the top of the atmosphere. do not allow
           !    clouds between the model top and the top of the atmosphere: 
+          !$acc loop seq
           do k = kts, kte
              clwpth(ncol,k) = cliqwp(ncol,k)
              ciwpth(ncol,k) = cicewp(ncol,k)
@@ -12849,6 +13178,7 @@ CONTAINS
              rei(ncol,k) = reice(ncol,k)
              res(ncol,k) = resnow(ncol,k)
           enddo
+          !$acc loop seq
           do k = kte+1, nlayers
              clwpth(ncol,k)  = 0.
              ciwpth(ncol,k)  = 0.
@@ -12857,6 +13187,7 @@ CONTAINS
              rei(ncol,k)     = 10.
              res(ncol,k)     = 10.
              cldfrac(ncol,k) = 0.
+             !$acc loop seq
              do nb = 1, nbndlw
                 taucld(nb,ncol,k) = 0.
              enddo
@@ -12879,7 +13210,9 @@ CONTAINS
                    seed3=lwi(icol:icol,0,10), seed4=lwi(icol:icol,0,11), rand_num=lwr(icol:icol,0,70))
 
        !--- initialization of aerosol optical depths:
+       !$acc loop seq
        do nb = 1, nbndlw
+          !$acc loop seq
           do k = kts, nlayers
              tauaer(ncol,k,nb) = 0.
           enddo
@@ -12917,7 +13250,46 @@ CONTAINS
                    fnetcln=lwr(icol,:,51), htrcln=lwr(icol,:,52), atot=lwr(icol,:,53), atrans=lwr(icol,:,54), &
                    bbugas=lwr(icol,:,55), bbutot=lwr(icol,:,56), clrurad=lwr(icol,:,57), &
                    clrdrad=lwr(icol,:,58), uflux=lwr(icol,:,59), dflux=lwr(icol,:,60), urad=lwr(icol,:,61), &
-                   drad=lwr(icol,:,62), uclfl=lwr(icol,:,63), dclfl=lwr(icol,:,64), icldlyr=lwi(icol,:,7))
+                   drad=lwr(icol,:,62), uclfl=lwr(icol,:,63), dclfl=lwr(icol,:,64), icldlyr=lwi(icol,:,7), &
+                   fracs=lwgl(:,:,1,icol), taug=lwgl(:,:,2,icol), taut=lwgl(:,:,3,icol), &
+                   cldfmc=lwgg(:,:,1,icol), ciwpmc=lwgg(:,:,2,icol), clwpmc=lwgg(:,:,3,icol), &
+                   cswpmc=lwgg(:,:,4,icol), taucmc=lwgg(:,:,5,icol), abscld=lwgl(:,:,4,icol), &
+                   efclfrac=lwgl(:,:,5,icol), odcld=lwgl(:,:,6,icol), &
+                   uradg=lwrg(:,:,1,icol), dradg=lwrg(:,:,2,icol), clruradg=lwrg(:,:,3,icol), clrdradg=lwrg(:,:,4,icol), &
+                   atransg=lwrg(:,:,5,icol), atotg=lwrg(:,:,6,icol), bbugasg=lwrg(:,:,7,icol), bbutotg=lwrg(:,:,8,icol), &
+                      semiss=lwr(icol,:,71), plankbnd=lwr(icol,:,72), secdiff=lwr(icol,:,73), &
+                   pwvcm=pwvcm, ncbands=ncbands)
+
+#if defined(_OPENACC)
+       !--- on the GPU, rtrnmc is a vector routine (one vector lane per g-point) that is called here, in gang-redundant
+       !    code, rather than from rrtmg_lw (a seq routine). the transfer of the fluxes is that of rrtmg_lw:
+       call rtrnmc(nlayers=nlay, istart=1, iend=nbndlw, iout=0, pz=lwr(icol,:,3), semiss=lwr(icol,:,71), &
+                   ncbands=ncbands, cldfmc=lwgg(:,:,1,icol), taucmc=lwgg(:,:,5,icol), planklay=lwb(icol,:,:,2), &
+                   planklev=lwb(icol,:,:,3), plankbnd=lwr(icol,:,72), pwvcm=pwvcm, fracs=lwgl(:,:,1,icol), &
+                   taut=lwgl(:,:,3,icol), totuflux=lwr(icol,:,41), totdflux=lwr(icol,:,42), fnet=lwr(icol,:,43), &
+                   htr=lwr(icol,:,44), totuclfl=lwr(icol,:,45), totdclfl=lwr(icol,:,46), fnetc=lwr(icol,:,47), &
+                   htrc=lwr(icol,:,48), atot=lwr(icol,:,53), atrans=lwr(icol,:,54), bbugas=lwr(icol,:,55), &
+                   bbutot=lwr(icol,:,56), clrurad=lwr(icol,:,57), clrdrad=lwr(icol,:,58), uflux=lwr(icol,:,59), &
+                   dflux=lwr(icol,:,60), urad=lwr(icol,:,61), drad=lwr(icol,:,62), uclfl=lwr(icol,:,63), &
+                   dclfl=lwr(icol,:,64), icldlyr=lwi(icol,:,7), abscld=lwgl(:,:,4,icol), efclfrac=lwgl(:,:,5,icol), &
+                   odcld=lwgl(:,:,6,icol), uradg=lwrg(:,:,1,icol), dradg=lwrg(:,:,2,icol), clruradg=lwrg(:,:,3,icol), &
+                   clrdradg=lwrg(:,:,4,icol), atransg=lwrg(:,:,5,icol), atotg=lwrg(:,:,6,icol), &
+                   bbugasg=lwrg(:,:,7,icol), bbutotg=lwrg(:,:,8,icol), secdiff=lwr(icol,:,73))
+       !$acc loop seq
+       do k = 0, nlay
+          uflx(1,k+1) = lwr(icol,k,41)
+          dflx(1,k+1) = lwr(icol,k,42)
+          uflxc(1,k+1) = lwr(icol,k,45)
+          dflxc(1,k+1) = lwr(icol,k,46)
+          uflxcln(1,k+1) = lwr(icol,k,49)
+          dflxcln(1,k+1) = lwr(icol,k,50)
+       enddo
+       !$acc loop seq
+       do k = 0, nlay-1
+          hr(1,k+1) = lwr(icol,k,44)
+          hrc(1,k+1) = lwr(icol,k,48)
+       enddo
+#endif
 
 
 
@@ -12941,6 +13313,7 @@ CONTAINS
 
        if(present(lwupflx)) then
           !output up and down fluxes:
+          !$acc loop seq
           do k=kts,nlayers+1
              lwupflx(i,k,j)  = uflx(1,k)
              lwupflxc(i,k,j) = uflxc(1,k)
@@ -12950,6 +13323,7 @@ CONTAINS
        endif
 
        !--- output heating rate tendency. convert heating rate from K per day to K per second:
+       !$acc loop seq
        do k = kts, kte
           tten1d(k) = hr(ncol,k)/86400.
           rthratenlw(i,k,j) = tten1d(k)/pi3d(i,k,j)
@@ -12957,6 +13331,7 @@ CONTAINS
 
        !--- output the effective radii for cloud water, cloud ice, and snow:
        if(icloud.gt.0 .and. present(rre_cloud) .and. present(rre_ice) .and. present(rre_snow)) then
+          !$acc loop seq
           do k = kts, kte
              if(cldfra3d(i,k,j) .gt. 0.) then
                 rre_cloud(i,k,j) = rel(ncol,k)
@@ -12971,7 +13346,9 @@ CONTAINS
 
  end do j_loop !end latitude loop.                                           
 
- deallocate(lwr,lwi,lwkl,lwx,lwb)
+ end do chunk_loop
+
+ deallocate(lwr,lwi,lwkl,lwx,lwb,lwgl,lwgg,lwrg)
 
  end subroutine rrtmg_lwrad
 
