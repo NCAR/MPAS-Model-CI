@@ -82,6 +82,8 @@
 
 !-----------------------------------------------------------------------------------------------------------------
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do i = its,ite
     dz1d(i) = dz2d(i,kts)
     u1d(i)  = u2d(i,kts)
@@ -90,6 +92,7 @@
     p1d(i)  = p2d(i,kts)
     t1d(i)  = t2d(i,kts)
  enddo
+!$acc end parallel
 
  errmsg = 'sf_sfclayrev_pre_run OK'
  errflg = 0
