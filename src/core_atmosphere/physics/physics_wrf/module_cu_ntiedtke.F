@@ -164,21 +164,29 @@
                        errflg  = errflg                                                     &
                       )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
     do i = its,ite
        cu_act_flag(i,j)=.true.
     enddo
  enddo
+!$acc end parallel
 
  do j = jts,jte
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        dx_hv(i)    = dx(i,j)
        hfx_hv(i)   = hfx(i,j)
        qfx_hv(i)   = qfx(i,j)
        xland_hv(i) = xland(i,j)
     enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte
        do i = its,ite
           dz_hv(i,k)   = dz8w(i,k,j)
@@ -196,12 +204,16 @@
           thften_hv(i,k) = thften(i,k,j)
        enddo
     enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte+1
        do i = its,ite
           prsi_hv(i,k) = p8w(i,k,j)
           w_hv(i,k)    = w(i,k,j)
        enddo
     enddo
+!$acc end parallel
 
     call cu_ntiedtke_pre_run( &
                      its    = its       , ite     = ite     , kts     = kts     , kte       = kte       , &
@@ -237,11 +249,16 @@
                      errmsg   = errmsg      , errflg   = errflg                                                          &
                              )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        raincv(i,j) = raincv_hv(i)
        pratec(i,j) = pratec_hv(i)
     enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte
        do i = its,ite
           rucuten(i,k,j)  = rucuten_hv(i,k)
@@ -250,24 +267,31 @@
           rqvcuten(i,k,j) = rqvcuten_hv(i,k)
        enddo
     enddo
+!$acc end parallel
 
     if(present(rqccuten))then
        if(f_qc) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
           do k = kts,kte
              do i = its,ite
                 rqccuten(i,k,j) = rqccuten_hv(i,k)
              enddo
           enddo
+!$acc end parallel
        endif
     endif
 
     if(present(rqicuten))then
        if(f_qi) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
           do k = kts,kte
              do i = its,ite
                 rqicuten(i,k,j) = rqicuten_hv(i,k)
              enddo
           enddo
+!$acc end parallel
        endif
     endif
 
@@ -307,6 +331,8 @@
  itf = min0(ite,ide-1)
 
  if(.not.restart)then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
     do j = jts,jtf
        do k = kts,ktf
           do i = its,itf
@@ -317,7 +343,10 @@
           enddo
        enddo
     enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
     do j = jts,jtf
        do k = kts,ktf
           do i = its,itf
@@ -326,8 +355,11 @@
           enddo
        enddo
     enddo
+!$acc end parallel
 
     if(p_qc .ge. p_first_scalar) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do j = jts,jtf
           do k = kts,ktf
              do i = its,itf
@@ -335,9 +367,12 @@
              enddo
           enddo
        enddo
+!$acc end parallel
     endif
 
     if(p_qi .ge. p_first_scalar) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do j = jts,jtf
           do k = kts,ktf
              do i = its,itf
@@ -345,6 +380,7 @@
              enddo
           enddo
        enddo
+!$acc end parallel
     endif
  endif
 

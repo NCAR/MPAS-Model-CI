@@ -419,6 +419,8 @@
  call mpas_pool_get_array(diag_physics,'znt'     ,znt     )
  call mpas_pool_get_array(diag_physics,'zol'     ,zol     )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     !input variables:
@@ -467,10 +469,13 @@
     ustm_p(i,j)   = ustm(i)
  enddo
  enddo
+!$acc end parallel
 
  if(config_frac_seaice) then
     call mpas_pool_get_array(sfc_input,'sst' ,sst)
     call mpas_pool_get_array(sfc_input,'xice',xice)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do j = jts,jte
     do i = its,ite
        sst_p(i,j)      = sst(i)
@@ -530,6 +535,7 @@
        endif
     enddo
     enddo
+!$acc end parallel
  endif
 
  sfclayer_select: select case (trim(sfclayer_scheme))
@@ -538,6 +544,8 @@
        call mpas_pool_get_array(diag_physics,'fh',fh)
        call mpas_pool_get_array(diag_physics,'fm',fm)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           fh_p(i,j) = fh(i)
@@ -548,11 +556,14 @@
           endif
        enddo
        enddo
+!$acc end parallel
 
        sfclayer2_select: select case(sfclayer_scheme)
 
           case("sf_monin_obukhov_rev")
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
              do j = jts,jte
              do i = its,ite
                 waterdepth_p(i,j) = 0._RKIND
@@ -560,6 +571,7 @@
                 lakemask_p(i,j)   = 0._RKIND
              enddo
              enddo
+!$acc end parallel
 
           case default
 
@@ -572,6 +584,8 @@
        !inout variables:
        call mpas_pool_get_array(diag_physics,'ch',ch)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           !input variables:
@@ -584,6 +598,7 @@
           endif
        enddo
        enddo
+!$acc end parallel
 
     case default
 
@@ -672,6 +687,8 @@
  call mpas_pool_get_array(diag_physics,'ck'    ,ck    )
  call mpas_pool_get_array(diag_physics,'cka'   ,cka   )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     !inout variables:
@@ -711,9 +728,12 @@
     ustm(i)   = ustm_p(i,j)
  enddo
  enddo
+!$acc end parallel
 
  if(config_frac_seaice) then
     call mpas_pool_get_array(sfc_input,'xice',xice)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do j = jts,jte
     do i = its,ite
        if(xice(i).ge.xice_threshold .and. xice(i).le.1._RKIND) then
@@ -744,6 +764,7 @@
        endif
     enddo
     enddo
+!$acc end parallel
  endif
 
  sfclayer_select: select case (trim(sfclayer_scheme))
@@ -752,14 +773,19 @@
        call mpas_pool_get_array(diag_physics,'fh',fh)
        call mpas_pool_get_array(diag_physics,'fm',fm)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           fh(i) = fh_p(i,j)
           fm(i) = fm_p(i,j)
        enddo
        enddo
+!$acc end parallel
        if(config_frac_seaice) then
           call mpas_pool_get_array(sfc_input,'xice',xice)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
           do j = jts,jte
           do i = its,ite
              if(xice(i).ge.xice_threshold .and. xice(i).le.1._RKIND) then
@@ -768,18 +794,24 @@
              endif
           enddo
           enddo
+!$acc end parallel
        endif
 
     case("sf_mynn")
        call mpas_pool_get_array(diag_physics,'ch',ch)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           ch(i) = ch_p(i,j)
        enddo
        enddo
+!$acc end parallel
        if(config_frac_seaice) then
           call mpas_pool_get_array(sfc_input,'xice',xice)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
           do j = jts,jte
           do i = its,ite
              if(xice(i).ge.xice_threshold .and. xice(i).le.1._RKIND) then
@@ -787,6 +819,7 @@
              endif
           enddo
           enddo
+!$acc end parallel
        endif
 
     case default

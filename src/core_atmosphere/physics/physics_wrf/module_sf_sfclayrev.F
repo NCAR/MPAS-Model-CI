@@ -147,6 +147,8 @@
 
  do j = jts,jte
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
     do i = its,ite
        !input arguments:
        dx_hv(i) = dx(i,j)
@@ -192,11 +194,15 @@
        flqc_hv(i)   = flqc(i,j)
        qgh_hv(i)    = qgh(i,j)
     enddo
+!$acc end parallel
 
     if(present(ustm)) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           ustm_hv(i) = ustm(i,j)
        enddo
+!$acc end parallel
     endif
 
     call sf_sfclayrev_pre_run(dz2d=dz_hv,u2d=u_hv,v2d=v_hv,qv2d=qv_hv,p2d=p_hv,t2d=t_hv,           &
@@ -220,6 +226,8 @@
                           its=its,ite=ite,errmsg=errmsg,errflg=errflg                              &
                          )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        !output arguments:
        lh(i,j)  = lh_hv(i)
@@ -254,22 +262,29 @@
        flqc(i,j)   = flqc_hv(i)
        qgh(i,j)    = qgh_hv(i)
     enddo
+!$acc end parallel
 
     !optional output arguments:
     if(present(ck) .and. present(cka) .and. present(cd) .and. present(cda)) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           ck(i,j)  = ck_hv(i)
           cka(i,j) = cka_hv(i)
           cd(i,j)  = cd_hv(i)
           cda(i,j) = cda_hv(i)
        enddo
+!$acc end parallel
     endif
 
     !optional inout arguments:
     if(present(ustm)) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           ustm(i,j) = ustm_hv(i)
        enddo
+!$acc end parallel
     endif
 
  enddo
