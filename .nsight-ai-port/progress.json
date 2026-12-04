@@ -1,0 +1,17 @@
+{
+  "schema_version": "6.0.0",
+  "status": "in_progress",
+  "last_working_commit": "",
+  "current_problem": "mesoref120",
+  "current_round": 1,
+  "setup_complete": true,
+  "plan_complete": true,
+  "refactor_complete": false,
+  "device_utils_complete": false,
+  "functions": [],
+  "translated_functions": [],
+  "problems": [{"id": "mesoref120", "status": "in_progress", "rounds_completed": 0, "functions_ported": []}],
+  "rounds": [],
+  "profile_rounds": [],
+  "notes": "Round 1 plan set from the source-level field matrix (mpas_hub/inventory) before the round-0 trace (trace pending: harness job). Island A (microphysics: interface, precip, wsm6 wrapper, WSM6 in MMM-physics-gpu) and the tendency keystone (physics_get_tend_work, tend_toEdges) first; physics_driver islands (PBL/GWDO/sfclay/Noah, convection, radiation) stay on host under managed memory until ported."
+}

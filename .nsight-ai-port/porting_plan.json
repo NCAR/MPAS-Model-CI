@@ -1,0 +1,16 @@
+{
+  "schema_version": "6.0.0",
+  "problem": "mesoref120",
+  "round": 1,
+  "targets": [
+    {"function": "microphysics_from_MPAS / microphysics_to_MPAS", "file": "physics/mpas_atmphys_interface.F", "owner": "hub", "status": "translated"},
+    {"function": "precip_from_MPAS / precip_to_MPAS", "file": "physics/mpas_atmphys_driver_microphysics.F", "owner": "hub", "status": "translated"},
+    {"function": "wsm6 (wrapper)", "file": "physics/physics_wrf/module_mp_wsm6.F", "owner": "hub", "status": "translated", "refactor": "automatic work arrays -> allocatable (managed)"},
+    {"function": "mp_wsm6_run", "file": "MMM-physics-gpu: mp_wsm6.F90", "owner": "physics session", "status": "in_progress"},
+    {"function": "MPAS_to_physics", "file": "physics/mpas_atmphys_interface.F", "owner": "hub", "status": "translated"},
+    {"function": "physics_get_tend_work / tend_toEdges", "file": "physics/mpas_atmphys_todynamics.F", "owner": "hub", "status": "translated"},
+    {"function": "bl_ysu, bl_gwdo, sf_sfclayrev, cu_ntiedtke", "file": "MMM-physics-gpu", "owner": "physics session", "status": "pending"},
+    {"function": "Noah, cld_fraction, RRTMG LW/SW", "file": "physics/physics_wrf (in-tree)", "owner": "hub", "status": "deferred (host under managed memory)"}
+  ],
+  "verification": "per round: GPU build, ECT 3 members vs mpas_ect_summary_120km (PyCECT), timing run, nsys profile"
+}

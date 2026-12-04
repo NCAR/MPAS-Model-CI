@@ -1,0 +1,31 @@
+{
+  "schema_version": "6.0.0",
+  "source_dir": "src/core_atmosphere",
+  "from_lang": "fortran",
+  "to_lang": "fortran",
+  "framework": "openacc",
+  "memory_mode": "managed",
+  "translation_mode": "inline",
+  "performance_mode": "single",
+  "problems": [
+    {
+      "id": "mesoref120",
+      "description": "MPAS-A 120 km global (x1.40962), mesoscale_reference suite, restart from 1-day spin-up, 2 h 36 min (13 steps of 720 s); ECT case mesoscale_reference",
+      "run_correctness": "/glade/work/cmille73/gpu_port/mpas_gpu_mesoref_harness/run_ect.pbs",
+      "run_performance": "/glade/work/cmille73/gpu_port/mpas_gpu_mesoref_harness/run_timing.pbs",
+      "expected_exit_code": 0,
+      "status": "in_progress"
+    }
+  ],
+  "engagement": "low",
+  "include_guard": "MPAS_OPENACC",
+  "build_correctness": "/glade/work/cmille73/gpu_port/mpas_gpu_mesoref_harness/build.pbs",
+  "run_correctness": "/glade/work/cmille73/gpu_port/mpas_gpu_mesoref_harness/run_ect.pbs",
+  "verify_timeout": 3600,
+  "gpu_environment": {
+    "compiler_path": "nvhpc/26.1 (module)",
+    "compute_capability": "8.0 (A100-40GB, Derecho)",
+    "cuda_version": "module cuda (ncarenv/25.10)"
+  },
+  "project_rules": "Directives-only for MMM-physics (G3: CPU objects unchanged); managed memory, compute constructs only, no explicit data regions; correctness gate = PyCECT ECT pass vs the CPU ensemble (not bit-for-bit); scripts are PBS jobs (account NTDD0004, develop/main queues, 15 node-h cap, ledger mpas_hub/status/overnight-ledger.md)."
+}
