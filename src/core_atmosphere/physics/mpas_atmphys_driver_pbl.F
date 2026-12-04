@@ -355,6 +355,8 @@
  call mpas_pool_get_array(sfc_input,'xland',xland)
 
  do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do i = its,ite
     !from surface-layer model:
     hfx_p(i,j)   = hfx(i)
@@ -369,11 +371,15 @@
     uoce_p(i,j)  = 0._RKIND
     voce_p(i,j)  = 0._RKIND
  enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do k = kts,kte
  do i = its,ite
     rthraten_p(i,k,j) = rthratenlw(k,i) + rthratensw(k,i)
  enddo
  enddo
+!$acc end parallel
  enddo
 
  pbl_select: select case (trim(pbl_scheme))
@@ -392,6 +398,8 @@
        ysu_pblmix = 0
        if(config_ysu_pblmix) ysu_pblmix = 1
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           !from surface-layer model:
@@ -407,7 +415,10 @@
           ctopo2_p(i,j) = 1._RKIND
        enddo
        enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do j = jts,jte
        do k = kts,kte
        do i = its,ite
@@ -415,6 +426,7 @@
        enddo
        enddo
        enddo
+!$acc end parallel
 
     case("bl_mynn")
        call mpas_pool_get_config(configs,'config_len_disp',len_disp)
@@ -447,6 +459,8 @@
        call mpas_pool_get_array(diag_physics,'det_thl'   ,det_thl   )
        call mpas_pool_get_array(diag_physics,'det_qv'    ,det_qv    )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           dx_p(i,j)   = len_disp / meshDensity(i)**0.25
@@ -456,8 +470,11 @@
           tsk_p(i,j)  = skintemp(i)
        enddo
        enddo
+!$acc end parallel
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do k = kts,kte
        do i = its,ite
           elpbl_p(i,k,j)    = el_pbl(k,i)
@@ -497,18 +514,24 @@
           pattern_spp_pbl(i,k,j) = 0._RKIND
        enddo
        enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           kbl_plume_p(i,j)  = 0
           maxwidthbl_p(i,j) = 0._RKIND
           maxmfbl_p(i,j)    = 0._RKIND
           zbl_plume_p(i,j)  = 0
        enddo
+!$acc end parallel
        enddo
 
     case default
 
  end select pbl_select
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -525,6 +548,7 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
  end subroutine pbl_from_MPAS
 
@@ -582,13 +606,18 @@
  call mpas_pool_get_array(tend_physics,'rqcblten',rqcblten)
  call mpas_pool_get_array(tend_physics,'rqiblten',rqiblten)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     hpbl(i) = hpbl_p(i,j)
     kpbl(i) = kpbl_p(i,j)
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -605,6 +634,7 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
  pbl_select: select case (trim(pbl_scheme))
 
@@ -614,15 +644,21 @@
        call mpas_pool_get_array(diag_physics,'exch_h',exch_h)
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           delta(i) = delta_p(i,j)
           wstar(i) = wstar_p(i,j)
        enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do k = kts,kte
        do i = its,ite
           exch_h(k,i) = exch_p(i,k,j)
        enddo
        enddo
+!$acc end parallel
        enddo
 
     case("bl_mynn")
@@ -656,6 +692,8 @@
 
        call mpas_pool_get_array(tend_physics,'rqsblten'  ,rqsblten  )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do j = jts,jte
        do k = kts,kte
        do i = its,ite
@@ -691,9 +729,12 @@
        enddo
        enddo
        enddo
+!$acc end parallel
 
        if(f_ni) then
           call mpas_pool_get_array(tend_physics,'rniblten',rniblten)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
           do j = jts,jte
              do k = kts,kte
                 do i = its,ite
@@ -701,11 +742,14 @@
                 enddo
              enddo
           enddo
+!$acc end parallel
        endif
        if(f_nc .and. f_nifa .and. f_nwfa) then
           call mpas_pool_get_array(tend_physics,'rncblten'  ,rncblten  )
           call mpas_pool_get_array(tend_physics,'rnifablten',rnifablten)
           call mpas_pool_get_array(tend_physics,'rnwfablten',rnwfablten)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
           do j = jts,jte
              do k = kts,kte
                 do i = its,ite
@@ -715,6 +759,7 @@
                 enddo
              enddo
           enddo
+!$acc end parallel
        endif
 
     case default
