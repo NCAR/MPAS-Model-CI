@@ -268,6 +268,7 @@
 
  real(kind=RKIND):: z0,z1,z2,w1,w2
  real(kind=RKIND):: rho_a,rho1,rho2,tem1,tem2
+ integer:: n_bad_pres
 
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write('')
@@ -322,6 +323,7 @@
 
  call mpas_pool_get_array(diag_physics,'plrad',plrad)
 
+ !$acc parallel loop gang vector collapse(3)
  do j = jts, jte
  do k = kts, kte
  do i = its, ite
@@ -425,8 +427,8 @@
  end select pbl_select
 
 !calculation of the surface pressure using hydrostatic assumption down to the surface::
- !$acc parallel loop gang vector collapse(2) private(tem1,tem2,rho1,rho2)
  do j = jts,jte
+ !$acc parallel loop gang vector private(tem1,tem2,rho1,rho2)
  do i = its,ite
     tem1 = zgrid(2,i)-zgrid(1,i)
     tem2 = zgrid(3,i)-zgrid(2,i)
@@ -439,6 +441,7 @@
     surface_pressure(i) = surface_pressure(i) + pressure_p(1,i) + pressure_b(1,i)
  enddo
  
+ !$acc parallel loop gang vector collapse(2)
  do k = kts,kte
  do i = its,ite
     znu_p(i,k,j)  = pres_p(i,k,j) / surface_pressure(i)
@@ -447,6 +450,7 @@
  enddo
 
 !arrays located at w points:
+ !$acc parallel loop gang vector collapse(3)
  do j = jts, jte
  do k = kts,kte+1
  do i = its,ite
@@ -457,7 +461,15 @@
  enddo
 
 !check that the pressure in the layer above the surface is greater than that in the layer
-!above it:
+!above it (counted on the GPU; the cells are only printed from the host when there are any):
+ n_bad_pres = 0
+ !$acc parallel loop gang vector collapse(2) reduction(+:n_bad_pres)
+ do j = jts,jte
+ do i = its,ite
+    if(pres_p(i,1,j) .le. pres_p(i,2,j)) n_bad_pres = n_bad_pres + 1
+ enddo
+ enddo
+ if(n_bad_pres > 0) then
  do j = jts,jte
  do i = its,ite
     if(pres_p(i,1,j) .le. pres_p(i,2,j)) then
@@ -475,8 +487,10 @@
     endif
  enddo
  enddo
+ endif
 
 !interpolation of pressure and temperature from theta points to w points:
+ !$acc parallel loop gang vector collapse(3) private(tem1)
  do j = jts,jte
  do k = kts+1,kte
  do i = its,ite
@@ -493,6 +507,7 @@
 !the calculation of the top-of-the-model pressure and temperature in WRF (subroutine phy_prep
 !in ./dyn_em/module_big_step_utilities.F):
  k = kte+1
+ !$acc parallel loop gang vector collapse(2) private(z0,z1,z2,w1,w2)
  do j = jts,jte
  do i = its,ite
     z0 = zgrid(k,i)
@@ -509,6 +524,7 @@
 !ldf (2012-06-22): recalculates the pressure at the surface as an extrapolation of the
 !pressures in the 2 layers above the surface, as was originally done:
  k = kts
+ !$acc parallel loop gang vector collapse(2) private(z0,z1,z2,w1,w2)
  do j = jts,jte
  do i = its,ite
     z0 = zgrid(k,i)
@@ -524,6 +540,7 @@
  enddo
 
 !calculation of the hydrostatic pressure:
+ !$acc parallel loop gang vector collapse(2) private(k,rho_a)
  do j = jts,jte
  do i = its,ite
     !pressure at w-points:
@@ -551,6 +568,7 @@
  enddo
 
 !save the model-top pressure:
+ !$acc parallel loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     plrad(i) = pres2_p(i,kte+1,j) 
@@ -952,6 +970,7 @@ end subroutine pre_microphysics
  endif
  
 !update surface pressure and calculates the surface pressure tendency:
+ !$acc parallel loop gang vector collapse(2) private(tem1,tem2,rho1,rho2)
  do j = jts,jte
  do i = its,ite
     tem1 = zgrid(2,i)-zgrid(1,i)
