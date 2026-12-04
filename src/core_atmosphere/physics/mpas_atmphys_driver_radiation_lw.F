@@ -361,6 +361,7 @@
  call mpas_pool_get_array(diag_physics,'m_hybi'    ,m_hybi    )
  call mpas_pool_get_array(diag_physics,'m_ps'      ,m_ps      )
 
+ !$acc parallel loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     sfc_emiss_p(i,j) = sfc_emiss(i)
@@ -370,6 +371,7 @@
     xland_p(i,j)     = xland(i)
  enddo
  enddo
+ !$acc parallel loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -379,6 +381,7 @@
  enddo
 
 !initialization:
+ !$acc parallel loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -388,7 +391,9 @@
  enddo
  enddo
 
+ !$acc parallel loop gang
  do j = jts,jte
+ !$acc loop vector
  do i = its,ite
     glw_p(i,j)      = 0.0_RKIND
     lwcf_p(i,j)     = 0.0_RKIND
@@ -403,6 +408,7 @@
     olrtoa_p(i,j)   = 0.0_RKIND
  enddo
  
+ !$acc loop vector collapse(2)
  do k = kts,kte
  do i = its,ite
     rthratenlw_p(i,k,j) = 0.0_RKIND
@@ -419,6 +425,7 @@
                 call mpas_pool_get_array(diag_physics,'re_ice'  ,re_ice  )
                 call mpas_pool_get_array(diag_physics,'re_snow' ,re_snow )
 
+                !$acc parallel loop gang vector collapse(3)
                 do j = jts,jte
                 do k = kts,kte
                 do i = its,ite
@@ -433,6 +440,7 @@
                 !has_reqc = 0
                 !has_reqi = 0
                 !has_reqs = 0
+                !$acc parallel loop gang vector collapse(3)
                 do j = jts,jte
                 do k = kts,kte
                 do i = its,ite
@@ -443,6 +451,7 @@
                 enddo
                 enddo
              endif
+             !$acc parallel loop gang vector collapse(3)
              do j = jts,jte
              do k = kts,kte
              do i = its,ite
@@ -456,6 +465,7 @@
           case default
        end select microp_select
 
+       !$acc parallel loop gang vector collapse(3)
        do j = jts,jte
        do k = kts,kte+2
        do i = its,ite
@@ -657,7 +667,9 @@
 
  call mpas_pool_get_array(tend_physics,'rthratenlw',rthratenlw)
 
+ !$acc parallel loop gang
  do j = jts,jte
+ !$acc loop vector
  do i = its,ite
     glw(i)    = glw_p(i,j)
     lwcf(i)   = lwcf_p(i,j)
@@ -672,6 +684,7 @@
     olrtoa(i) = olrtoa_p(i,j)
  enddo
 
+ !$acc loop vector collapse(2)
  do k = kts,kte
  do i = its,ite
     rthratenlw(k,i) = rthratenlw_p(i,k,j)
@@ -689,6 +702,7 @@
              call mpas_pool_get_array(diag_physics,'rre_ice'  ,rre_ice  )
              call mpas_pool_get_array(diag_physics,'rre_snow' ,rre_snow )
              if(config_microp_re) then
+                !$acc parallel loop gang vector collapse(3)
                 do j = jts,jte
                 do k = kts,kte
                 do i = its,ite
@@ -699,6 +713,7 @@
                 enddo
                 enddo
              else
+                !$acc parallel loop gang vector collapse(3)
                 do j = jts,jte
                 do k = kts,kte
                 do i = its,ite
