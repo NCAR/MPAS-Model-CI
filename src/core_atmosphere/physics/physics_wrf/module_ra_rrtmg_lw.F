@@ -2168,7 +2168,8 @@ contains
       subroutine mcica_subcol_lw(iplon, ncol, nlay, icld, permuteseed, irng, play, &
                        cldfrac, ciwp, clwp, cswp, rei, rel, res, tauc, &
                        hgt, idcor, juldat, lat, &
-                       cldfmcl, ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, taucmcl)
+                       cldfmcl, ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, taucmcl, pmid, &
+                          decorr_len, cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num)
       !$acc routine seq
 
 ! ----- Input -----
@@ -2246,7 +2247,7 @@ contains
       integer(kind=im), parameter :: nsubclw = ngptlw ! number of sub-columns (g-point intervals)
       integer(kind=im) :: ilev                        ! loop index
 
-      real(kind=rb) :: pmid(ncol, nlay)               ! layer pressures (Pa) 
+      real(kind=rb), intent(inout) :: pmid(:,:)               ! layer pressures (Pa) 
 !      real(kind=rb) :: pdel(ncol, nlay)              ! layer pressure thickness (Pa) 
 !      real(kind=rb) :: qi(ncol, nlay)                ! ice water (specific humidity)
 !      real(kind=rb) :: ql(ncol, nlay)                ! liq water (specific humidity)
@@ -2257,8 +2258,18 @@ contains
        real(kind=rb), parameter :: am4 = -25.584_rb
        real(kind=rb), parameter :: amr = 7._rb
        real(kind=rb) :: am3
-       real(kind=rb) :: decorr_len(ncol)                  ! decorrelation length (meters)
+       real(kind=rb), intent(inout) :: decorr_len(:)                  ! decorrelation length (meters)
        real(kind=rb), parameter :: Zo_default = 2500._rb  ! default constant decorrelation length (m)
+
+! Work arrays of generate_stochastic_clouds (passed through):
+      real(kind=rb), intent(inout) :: cldf(:,:)
+      real(kind=rb), intent(inout) :: Zo_inv(:)
+      real(kind=rb), intent(inout) :: alpha(:,:)
+      integer(kind=im), intent(inout) :: seed1(:)
+      integer(kind=im), intent(inout) :: seed2(:)
+      integer(kind=im), intent(inout) :: seed3(:)
+      integer(kind=im), intent(inout) :: seed4(:)
+      real(kind=rb), intent(inout) :: rand_num(:)
 
 ! Return if clear sky; or stop if icld out of range
       if (icld.eq.0) return
@@ -2313,7 +2324,9 @@ contains
 !  Generate the stochastic subcolumns of cloud optical properties for the longwave;
       call generate_stochastic_clouds (ncol, nlay, nsubclw, icld, irng, pmid, cldfrac, clwp, ciwp, cswp, tauc, &
                                hgt, decorr_len, &
-                               cldfmcl, clwpmcl, ciwpmcl, cswpmcl, taucmcl, permuteseed)
+                               cldfmcl, clwpmcl, ciwpmcl, cswpmcl, taucmcl, permuteseed, cldf=cldf, &
+                                  Zo_inv=Zo_inv, alpha=alpha, seed1=seed1, seed2=seed2, seed3=seed3, &
+                                  seed4=seed4, rand_num=rand_num)
 
       end subroutine mcica_subcol_lw
 
@@ -2321,7 +2334,8 @@ contains
 !-------------------------------------------------------------------------------------------------
       subroutine generate_stochastic_clouds(ncol, nlay, nsubcol, icld, irng, pmid, cld, clwp, ciwp, cswp, tauc, &
                                    hgt, decorr_len, &
-                                   cld_stoch, clwp_stoch, ciwp_stoch, cswp_stoch, tauc_stoch, changeSeed) 
+                                   cld_stoch, clwp_stoch, ciwp_stoch, cswp_stoch, tauc_stoch, changeSeed, &
+                                      cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num)
       !$acc routine seq
 !-------------------------------------------------------------------------------------------------
 
@@ -2441,7 +2455,7 @@ contains
                                                       !   inactive - for future expansion
 
 ! -- Local variables
-      real(kind=rb) :: cldf(ncol,nlay)                ! cloud fraction 
+      real(kind=rb), intent(inout) :: cldf(:,:)                ! cloud fraction 
     
 ! Mean over the subcolumns (cloud fraction, cloud water , cloud ice) - inactive
 !      real(kind=rb) :: mean_cld_stoch(ncol, nlay)    ! cloud fraction 
@@ -2455,8 +2469,8 @@ contains
       integer(kind=im) :: overlap                     ! 1 = random overlap, 2 = maximum-random,
                                                       ! 3 = maximum overlap, 4 = exponential,
                                                       ! 5 = exponential-random
-      real(kind=rb)                   :: Zo_inv(ncol) ! inverse of decorrelation length scale (m)
-      real(kind=rb), dimension(ncol,nlay) :: alpha    ! overlap parameter
+      real(kind=rb), intent(inout) :: Zo_inv(:) ! inverse of decorrelation length scale (m)
+      real(kind=rb), dimension(:,:), intent(inout) :: alpha    ! overlap parameter
 
 ! Constants (min value for cloud fraction and cloud water and ice)
       real(kind=rb), parameter :: cldmin = 1.0e-20_rb ! min cloud fraction
@@ -2464,8 +2478,8 @@ contains
 
 ! Variables related to random number and seed 
       real(kind=rb), dimension(nsubcol, ncol, nlay) :: CDF, CDF2      ! random numbers
-      integer(kind=im), dimension(ncol) :: seed1, seed2, seed3, seed4 ! seed to create random number (kissvec)
-      real(kind=rb), dimension(ncol) :: rand_num      ! random number (kissvec)
+      integer(kind=im), dimension(:), intent(inout) :: seed1, seed2, seed3, seed4 ! seed to create random number (kissvec)
+      real(kind=rb), dimension(:), intent(inout) :: rand_num      ! random number (kissvec)
       integer(kind=im) :: iseed                       ! seed to create random number (Mersenne Teister)
       real(kind=rb) :: rand_num_mt                    ! random number (Mersenne Twister)
 
@@ -3180,7 +3194,8 @@ contains
                         cldfmc, taucmc, planklay, planklev, plankbnd, &
                         pwvcm, fracs, taut, &
                         totuflux, totdflux, fnet, htr, &
-                        totuclfl, totdclfl, fnetc, htrc ) 
+                        totuclfl, totdclfl, fnetc, htrc, atot, atrans, bbugas, bbutot, clrurad, clrdrad, &
+                           uflux, dflux, urad, drad, uclfl, dclfl, icldlyr)
       !$acc routine seq
 !-----------------------------------------------------------------------------
 !
@@ -3255,19 +3270,19 @@ contains
 ! ----- Local -----
 ! Declarations for radiative transfer
       real(kind=rb) :: abscld(nlayers,ngptlw)
-      real(kind=rb) :: atot(nlayers)
-      real(kind=rb) :: atrans(nlayers)
-      real(kind=rb) :: bbugas(nlayers)
-      real(kind=rb) :: bbutot(nlayers)
-      real(kind=rb) :: clrurad(0:nlayers)
-      real(kind=rb) :: clrdrad(0:nlayers)
+      real(kind=rb), intent(inout) :: atot(:)
+      real(kind=rb), intent(inout) :: atrans(:)
+      real(kind=rb), intent(inout) :: bbugas(:)
+      real(kind=rb), intent(inout) :: bbutot(:)
+      real(kind=rb), intent(inout) :: clrurad(0:)
+      real(kind=rb), intent(inout) :: clrdrad(0:)
       real(kind=rb) :: efclfrac(nlayers,ngptlw)
-      real(kind=rb) :: uflux(0:nlayers)
-      real(kind=rb) :: dflux(0:nlayers)
-      real(kind=rb) :: urad(0:nlayers)
-      real(kind=rb) :: drad(0:nlayers)
-      real(kind=rb) :: uclfl(0:nlayers)
-      real(kind=rb) :: dclfl(0:nlayers)
+      real(kind=rb), intent(inout) :: uflux(0:)
+      real(kind=rb), intent(inout) :: dflux(0:)
+      real(kind=rb), intent(inout) :: urad(0:)
+      real(kind=rb), intent(inout) :: drad(0:)
+      real(kind=rb), intent(inout) :: uclfl(0:)
+      real(kind=rb), intent(inout) :: dclfl(0:)
       real(kind=rb) :: odcld(nlayers,ngptlw)
 
 
@@ -3277,7 +3292,7 @@ contains
       real(kind=rb) :: tblind, tfactot, bbd, bbdtot, tfacgas, transc, tausfac
       real(kind=rb) :: rad0, reflect, radlu, radclru
 
-      integer(kind=im) :: icldlyr(nlayers)                  ! flag for cloud in layer
+      integer(kind=im), intent(inout) :: icldlyr(:)                  ! flag for cloud in layer
       integer(kind=im) :: ibnd, ib, iband, lay, lev, l, ig  ! loop indices
       integer(kind=im) :: igc                               ! g-point interval counter
       integer(kind=im) :: iclddn                            ! flag for cloud in down path
@@ -11345,7 +11360,14 @@ contains
              taucmcl ,ciwpmcl ,clwpmcl , cswpmcl ,reicmcl ,relqmcl , resnmcl , &
              tauaer  , &
              uflx    ,dflx    ,hr      ,uflxc   ,dflxc,  hrc, &
-             uflxcln ,dflxcln, calc_clean_atm_diag )
+             uflxcln ,dflxcln, calc_clean_atm_diag, pavel, tavel, pz, tz, coldry, wbrodl, wkl, wx, taua, jp, &
+                jt, jt1, planklay, planklev, colh2o, colco2, colo3, coln2o, colco, colch4, colo2, colbrd, &
+                indself, indfor, selffac, selffrac, forfac, forfrac, indminor, minorfrac, scaleminor, &
+                scaleminorn2, fac00, fac01, fac10, fac11, rat_h2oco2, rat_h2oco2_1, rat_h2oo3, rat_h2oo3_1, &
+                rat_h2on2o, rat_h2on2o_1, rat_h2och4, rat_h2och4_1, rat_n2oco2, rat_n2oco2_1, rat_o3co2, &
+                rat_o3co2_1, relqmc, reicmc, resnmc, totuflux, totdflux, fnet, htr, totuclfl, totdclfl, &
+                fnetc, htrc, totuclnlfl, totdclnlfl, fnetcln, htrcln, atot, atrans, bbugas, bbutot, clrurad, &
+                clrdrad, uflux, dflux, urad, drad, uclfl, dclfl, icldlyr)
       !$acc routine seq
 
 ! -------- Description --------
@@ -11565,22 +11587,22 @@ contains
       integer(kind=im) :: ig                  ! g-point loop index
 
 ! Atmosphere
-      real(kind=rb) :: pavel(nlay+1)          ! layer pressures (mb) 
-      real(kind=rb) :: tavel(nlay+1)          ! layer temperatures (K)
-      real(kind=rb) :: pz(0:nlay+1)           ! level (interface) pressures (hPa, mb)
-      real(kind=rb) :: tz(0:nlay+1)           ! level (interface) temperatures (K)
+      real(kind=rb), intent(inout) :: pavel(:)          ! layer pressures (mb) 
+      real(kind=rb), intent(inout) :: tavel(:)          ! layer temperatures (K)
+      real(kind=rb), intent(inout) :: pz(0:)           ! level (interface) pressures (hPa, mb)
+      real(kind=rb), intent(inout) :: tz(0:)           ! level (interface) temperatures (K)
       real(kind=rb) :: tbound                 ! surface temperature (K)
-      real(kind=rb) :: coldry(nlay+1)         ! dry air column density (mol/cm2)
-      real(kind=rb) :: wbrodl(nlay+1)         ! broadening gas column density (mol/cm2)
-      real(kind=rb) :: wkl(mxmol,nlay+1)      ! molecular amounts (mol/cm-2)
-      real(kind=rb) :: wx(maxxsec,nlay+1)     ! cross-section amounts (mol/cm-2)
+      real(kind=rb), intent(inout) :: coldry(:)         ! dry air column density (mol/cm2)
+      real(kind=rb), intent(inout) :: wbrodl(:)         ! broadening gas column density (mol/cm2)
+      real(kind=rb), intent(inout) :: wkl(:,:)      ! molecular amounts (mol/cm-2)
+      real(kind=rb), intent(inout) :: wx(:,:)     ! cross-section amounts (mol/cm-2)
       real(kind=rb) :: pwvcm                  ! precipitable water vapor (cm)
       real(kind=rb) :: semiss(nbndlw)         ! lw surface emissivity
       real(kind=rb) :: fracs(nlay+1,ngptlw)   ! 
       real(kind=rb) :: taug(nlay+1,ngptlw)    ! gaseous optical depths
       real(kind=rb) :: taut(nlay+1,ngptlw)    ! gaseous + aerosol optical depths
 
-      real(kind=rb) :: taua(nlay+1,nbndlw)    ! aerosol optical depth
+      real(kind=rb), intent(inout) :: taua(:,:)    ! aerosol optical depth
 !      real(kind=rb) :: ssaa(nlay+1,nbndlw)   ! aerosol single scattering albedo
                                               !   for future expansion 
                                               !   (lw aerosols/scattering not yet available)
@@ -11590,44 +11612,44 @@ contains
 
 ! Atmosphere - setcoef
       integer(kind=im) :: laytrop             ! tropopause layer index
-      integer(kind=im) :: jp(nlay+1)          ! lookup table index 
-      integer(kind=im) :: jt(nlay+1)          ! lookup table index 
-      integer(kind=im) :: jt1(nlay+1)         ! lookup table index 
-      real(kind=rb) :: planklay(nlay+1,nbndlw)! 
-      real(kind=rb) :: planklev(0:nlay+1,nbndlw)! 
+      integer(kind=im), intent(inout) :: jp(:)          ! lookup table index 
+      integer(kind=im), intent(inout) :: jt(:)          ! lookup table index 
+      integer(kind=im), intent(inout) :: jt1(:)         ! lookup table index 
+      real(kind=rb), intent(inout) :: planklay(:,:)! 
+      real(kind=rb), intent(inout) :: planklev(0:,:)! 
       real(kind=rb) :: plankbnd(nbndlw)       ! 
 
-      real(kind=rb) :: colh2o(nlay+1)         ! column amount (h2o)
-      real(kind=rb) :: colco2(nlay+1)         ! column amount (co2)
-      real(kind=rb) :: colo3(nlay+1)          ! column amount (o3)
-      real(kind=rb) :: coln2o(nlay+1)         ! column amount (n2o)
-      real(kind=rb) :: colco(nlay+1)          ! column amount (co)
-      real(kind=rb) :: colch4(nlay+1)         ! column amount (ch4)
-      real(kind=rb) :: colo2(nlay+1)          ! column amount (o2)
-      real(kind=rb) :: colbrd(nlay+1)         ! column amount (broadening gases)
+      real(kind=rb), intent(inout) :: colh2o(:)         ! column amount (h2o)
+      real(kind=rb), intent(inout) :: colco2(:)         ! column amount (co2)
+      real(kind=rb), intent(inout) :: colo3(:)          ! column amount (o3)
+      real(kind=rb), intent(inout) :: coln2o(:)         ! column amount (n2o)
+      real(kind=rb), intent(inout) :: colco(:)          ! column amount (co)
+      real(kind=rb), intent(inout) :: colch4(:)         ! column amount (ch4)
+      real(kind=rb), intent(inout) :: colo2(:)          ! column amount (o2)
+      real(kind=rb), intent(inout) :: colbrd(:)         ! column amount (broadening gases)
 
-      integer(kind=im) :: indself(nlay+1)
-      integer(kind=im) :: indfor(nlay+1)
-      real(kind=rb) :: selffac(nlay+1)
-      real(kind=rb) :: selffrac(nlay+1)
-      real(kind=rb) :: forfac(nlay+1)
-      real(kind=rb) :: forfrac(nlay+1)
+      integer(kind=im), intent(inout) :: indself(:)
+      integer(kind=im), intent(inout) :: indfor(:)
+      real(kind=rb), intent(inout) :: selffac(:)
+      real(kind=rb), intent(inout) :: selffrac(:)
+      real(kind=rb), intent(inout) :: forfac(:)
+      real(kind=rb), intent(inout) :: forfrac(:)
 
-      integer(kind=im) :: indminor(nlay+1)
-      real(kind=rb) :: minorfrac(nlay+1)
-      real(kind=rb) :: scaleminor(nlay+1)
-      real(kind=rb) :: scaleminorn2(nlay+1)
+      integer(kind=im), intent(inout) :: indminor(:)
+      real(kind=rb), intent(inout) :: minorfrac(:)
+      real(kind=rb), intent(inout) :: scaleminor(:)
+      real(kind=rb), intent(inout) :: scaleminorn2(:)
 
-      real(kind=rb) :: &                      !
-                         fac00(nlay+1), fac01(nlay+1), &
-                         fac10(nlay+1), fac11(nlay+1) 
-      real(kind=rb) :: &                      !
-                         rat_h2oco2(nlay+1),rat_h2oco2_1(nlay+1), &
-                         rat_h2oo3(nlay+1),rat_h2oo3_1(nlay+1), &
-                         rat_h2on2o(nlay+1),rat_h2on2o_1(nlay+1), &
-                         rat_h2och4(nlay+1),rat_h2och4_1(nlay+1), &
-                         rat_n2oco2(nlay+1),rat_n2oco2_1(nlay+1), &
-                         rat_o3co2(nlay+1),rat_o3co2_1(nlay+1)
+      real(kind=rb), intent(inout) :: &                      !
+                         fac00(:), fac01(:), &
+                         fac10(:), fac11(:) 
+      real(kind=rb), intent(inout) :: &                      !
+                         rat_h2oco2(:),rat_h2oco2_1(:), &
+                         rat_h2oo3(:),rat_h2oo3_1(:), &
+                         rat_h2on2o(:),rat_h2on2o_1(:), &
+                         rat_h2och4(:),rat_h2och4_1(:), &
+                         rat_n2oco2(:),rat_n2oco2_1(:), &
+                         rat_o3co2(:),rat_o3co2_1(:)
 
 ! Atmosphere/clouds - cldprop
       integer(kind=im) :: ncbands             ! number of cloud spectral bands
@@ -11640,9 +11662,9 @@ contains
       real(kind=rb) :: ciwpmc(ngptlw,nlay+1)  ! in-cloud ice water path [mcica]
       real(kind=rb) :: clwpmc(ngptlw,nlay+1)  ! in-cloud liquid water path [mcica]
       real(kind=rb) :: cswpmc(ngptlw,nlay+1)  ! in-cloud snow path [mcica]
-      real(kind=rb) :: relqmc(nlay+1)         ! liquid particle effective radius (microns)
-      real(kind=rb) :: reicmc(nlay+1)         ! ice particle effective size (microns)
-      real(kind=rb) :: resnmc(nlay+1)         ! snow particle effective size (microns)
+      real(kind=rb), intent(inout) :: relqmc(:)         ! liquid particle effective radius (microns)
+      real(kind=rb), intent(inout) :: reicmc(:)         ! ice particle effective size (microns)
+      real(kind=rb), intent(inout) :: resnmc(:)         ! snow particle effective size (microns)
       real(kind=rb) :: taucmc(ngptlw,nlay+1)  ! in-cloud optical depth [mcica]
 !      real(kind=rb) :: ssacmc(ngptlw,nlay+1) ! in-cloud single scattering albedo [mcica]
                                               !   for future expansion 
@@ -11652,20 +11674,35 @@ contains
                                               !   (lw scattering not yet available)
 
 ! Output
-      real(kind=rb) :: totuflux(0:nlay+1)     ! upward longwave flux (w/m2)
-      real(kind=rb) :: totdflux(0:nlay+1)     ! downward longwave flux (w/m2)
-      real(kind=rb) :: fnet(0:nlay+1)         ! net longwave flux (w/m2)
-      real(kind=rb) :: htr(0:nlay+1)          ! longwave heating rate (k/day)
-      real(kind=rb) :: totuclfl(0:nlay+1)     ! clear sky upward longwave flux (w/m2)
-      real(kind=rb) :: totdclfl(0:nlay+1)     ! clear sky downward longwave flux (w/m2)
-      real(kind=rb) :: fnetc(0:nlay+1)        ! clear sky net longwave flux (w/m2)
-      real(kind=rb) :: htrc(0:nlay+1)         ! clear sky longwave heating rate (k/day)
-      real(kind=rb) :: totuclnlfl(0:nlay+1)   ! clean sky upward longwave flux (w/m2)
-      real(kind=rb) :: totdclnlfl(0:nlay+1)   ! clean sky downward longwave flux (w/m2)
-      real(kind=rb) :: fnetcln(0:nlay+1)      ! clean sky net longwave flux (w/m2)
-      real(kind=rb) :: htrcln(0:nlay+1)       ! clean sky longwave heating rate (k/day)
+      real(kind=rb), intent(inout) :: totuflux(0:)     ! upward longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: totdflux(0:)     ! downward longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: fnet(0:)         ! net longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: htr(0:)          ! longwave heating rate (k/day)
+      real(kind=rb), intent(inout) :: totuclfl(0:)     ! clear sky upward longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: totdclfl(0:)     ! clear sky downward longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: fnetc(0:)        ! clear sky net longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: htrc(0:)         ! clear sky longwave heating rate (k/day)
+      real(kind=rb), intent(inout) :: totuclnlfl(0:)   ! clean sky upward longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: totdclnlfl(0:)   ! clean sky downward longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: fnetcln(0:)      ! clean sky net longwave flux (w/m2)
+      real(kind=rb), intent(inout) :: htrcln(0:)       ! clean sky longwave heating rate (k/day)
 
 !
+! Work arrays of rtrnmc (passed through):
+      real(kind=rb), intent(inout) :: atot(:)
+      real(kind=rb), intent(inout) :: atrans(:)
+      real(kind=rb), intent(inout) :: bbugas(:)
+      real(kind=rb), intent(inout) :: bbutot(:)
+      real(kind=rb), intent(inout) :: clrurad(0:)
+      real(kind=rb), intent(inout) :: clrdrad(0:)
+      real(kind=rb), intent(inout) :: uflux(0:)
+      real(kind=rb), intent(inout) :: dflux(0:)
+      real(kind=rb), intent(inout) :: urad(0:)
+      real(kind=rb), intent(inout) :: drad(0:)
+      real(kind=rb), intent(inout) :: uclfl(0:)
+      real(kind=rb), intent(inout) :: dclfl(0:)
+      integer(kind=im), intent(inout) :: icldlyr(:)
+
 ! Initializations
 
 !jm not thread safe      oneminus = 1._rb - 1.e-6_rb
@@ -11789,7 +11826,9 @@ contains
                      cldfmc, taucmc, planklay, planklev, plankbnd, &
                      pwvcm, fracs, taug, &
                      totuclnlfl, totdclnlfl, fnetcln, htrcln, &
-                     totuclfl, totdclfl, fnetc, htrc )
+                     totuclfl, totdclfl, fnetc, htrc, atot=atot, atrans=atrans, bbugas=bbugas, bbutot=bbutot, &
+                        clrurad=clrurad, clrdrad=clrdrad, uflux=uflux, dflux=dflux, urad=urad, drad=drad, &
+                        uclfl=uclfl, dclfl=dclfl, icldlyr=icldlyr)
          else
             do k = 0, nlayers
                 totuclnlfl(k) = 0.0
@@ -11806,7 +11845,9 @@ contains
                      cldfmc, taucmc, planklay, planklev, plankbnd, &
                      pwvcm, fracs, taut, &
                      totuflux, totdflux, fnet, htr, &
-                     totuclfl, totdclfl, fnetc, htrc )
+                     totuclfl, totdclfl, fnetc, htrc, atot=atot, atrans=atrans, bbugas=bbugas, bbutot=bbutot, &
+                        clrurad=clrurad, clrdrad=clrdrad, uflux=uflux, dflux=dflux, urad=urad, drad=drad, &
+                        uclfl=uclfl, dclfl=dclfl, icldlyr=icldlyr)
 
 !  Transfer up and down fluxes and heating rate to output arrays.
 !  Vertical indexing goes from bottom to top; reverse here for GCM if necessary.
@@ -12175,7 +12216,7 @@ MODULE module_ra_rrtmg_lw
 use mpas_atmphys_constants,only : cp,g=>gravity
 use module_ra_rrtmg_vinterp,only: vinterp_ozn
 
-use parrrtm, only : nbndlw, ngptlw
+use parrrtm, only : nbndlw, ngptlw, mxmol, maxxsec
 use rrtmg_lw_init, only: rrtmg_lw_ini
 use rrtmg_lw_rad, only: rrtmg_lw
 use mcica_subcol_gen_lw, only: mcica_subcol_lw
@@ -12310,6 +12351,15 @@ CONTAINS
 !--- additional local variables and arrays needed for the CAM ozone climatologyL
  real,dimension(1:noznlevels):: o3clim1d
 
+!--- work arrays of the subroutines rrtmg_lw, rtrnmc, mcica_subcol_lw, generate_stochastic_clouds, and o3data. they
+!    are allocated once for all columns, with the column index first so that neighbouring GPU threads access
+!    neighbouring memory. on the CPU, one column is used at a time:
+ integer:: icol,ncw,nlw
+ real,dimension(:,:,:),allocatable:: lwr         !(ncw,0:nlw,70) 1-d real work arrays.
+ integer,dimension(:,:,:),allocatable:: lwi      !(ncw,0:nlw,11) 1-d integer work arrays.
+ real,dimension(:,:,:),allocatable:: lwkl,lwx    !(ncw,mxmol,0:nlw) and (ncw,maxxsec,0:nlw).
+ real,dimension(:,:,:,:),allocatable:: lwb       !(ncw,0:nlw,nbndlw,3) taua, planklay, and planklev.
+
 #if defined(mpas)
 !MPAS specific (Dom Heinzeller):
  integer:: nlayers
@@ -12411,6 +12461,18 @@ CONTAINS
 !--- initialize option for the calculation of clean air upward and downward fluxes:
  calc_clean_atm_diag = 0
 
+#if defined(_OPENACC)
+ ncw = (ite-its+1)*(jte-jts+1)
+#else
+ ncw = 1
+#endif
+ nlw = NLAY_MAX+1
+ allocate(lwr(ncw,0:nlw,70))
+ allocate(lwi(ncw,0:nlw,11))
+ allocate(lwkl(ncw,mxmol,0:nlw))
+ allocate(lwx(ncw,maxxsec,0:nlw))
+ allocate(lwb(ncw,0:nlw,nbndlw,3))
+
 !$acc parallel loop gang vector collapse(2) &
 !$acc private(o3mmr,varint,plev,tlev,play,hlay,tlay,h2ovmr,o3vmr,co2vmr,o2vmr,ch4vmr) &
 !$acc private(n2ovmr,cfc11vmr,cfc12vmr,cfc22vmr,ccl4vmr,clwpth,ciwpth,cswpth,rel,rei,res,cldfrac) &
@@ -12419,7 +12481,7 @@ CONTAINS
 !$acc private(cliqwp,cicewp,csnowp,reliq,reice,resnow,emis,tten1d,cldfra1d,dz1d,p1d,t1d) &
 !$acc private(qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d,o3clim1d,nb,nlay) &
 !$acc private(iplon,irng,permuteseed,pcols,pver,idx_rei,k,kk,n,corr,gliqwp,gicewp) &
-!$acc private(gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
+!$acc private(icol,gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
 !$acc firstprivate(icld,inflglw,iceflglw,liqflglw,calc_clean_atm_diag) &
 !$acc firstprivate(co2,ch4,n2o,cfc11,cfc12,cfc22,ccl4,o2,amdw,amdo,amdo2)
 !--- latitude loop:
@@ -12427,6 +12489,12 @@ CONTAINS
 
 !--- longitude loop:
     i_loop: do i = its,ite
+
+#if defined(_OPENACC)
+       icol = (j-jts)*(ite-its+1) + i-its+1
+#else
+       icol = 1
+#endif
 
        !--- initialize local latitude:
        lat = xlat(i,j)
@@ -12805,7 +12873,10 @@ CONTAINS
                   (iplon   , ncol    , nlay    , icld    , permuteseed , irng    , play    , &
                    cldfrac , ciwpth  , clwpth  , cswpth  , rei         , rel     , res     , &
                    taucld  , hlay    , idcor   , julday  , lat         , cldfmcl , ciwpmcl , &
-                   clwpmcl , cswpmcl , reicmcl , relqmcl , resnmcl     , taucmcl)
+                   clwpmcl , cswpmcl , reicmcl , relqmcl , resnmcl     , taucmcl, pmid=lwr(icol:icol,:,65), &
+                   decorr_len=lwr(icol:icol,0,66), cldf=lwr(icol:icol,:,67), Zo_inv=lwr(icol:icol,0,68), &
+                   alpha=lwr(icol:icol,:,69), seed1=lwi(icol:icol,0,8), seed2=lwi(icol:icol,0,9), &
+                   seed3=lwi(icol:icol,0,10), seed4=lwi(icol:icol,0,11), rand_num=lwr(icol:icol,0,70))
 
        !--- initialization of aerosol optical depths:
        do nb = 1, nbndlw
@@ -12824,7 +12895,29 @@ CONTAINS
                    emis    , inflglw , iceflglw , liqflglw , cldfmcl  , taucmcl , & 
                    ciwpmcl , clwpmcl , cswpmcl  , reicmcl  , relqmcl  , resnmcl , &
                    tauaer  , uflx    , dflx     , hr       , uflxc    , dflxc   , &
-                   hrc     , uflxcln , dflxcln  , calc_clean_atm_diag)
+                   hrc     , uflxcln , dflxcln  , calc_clean_atm_diag, pavel=lwr(icol,:,1), &
+                   tavel=lwr(icol,:,2), pz=lwr(icol,:,3), tz=lwr(icol,:,4), coldry=lwr(icol,:,5), &
+                   wbrodl=lwr(icol,:,6), wkl=lwkl(icol,:,:), wx=lwx(icol,:,:), taua=lwb(icol,:,:,1), &
+                   jp=lwi(icol,:,1), jt=lwi(icol,:,2), jt1=lwi(icol,:,3), planklay=lwb(icol,:,:,2), &
+                   planklev=lwb(icol,:,:,3), colh2o=lwr(icol,:,7), colco2=lwr(icol,:,8), colo3=lwr(icol,:,9), &
+                   coln2o=lwr(icol,:,10), colco=lwr(icol,:,11), colch4=lwr(icol,:,12), colo2=lwr(icol,:,13), &
+                   colbrd=lwr(icol,:,14), indself=lwi(icol,:,4), indfor=lwi(icol,:,5), &
+                   selffac=lwr(icol,:,15), selffrac=lwr(icol,:,16), forfac=lwr(icol,:,17), &
+                   forfrac=lwr(icol,:,18), indminor=lwi(icol,:,6), minorfrac=lwr(icol,:,19), &
+                   scaleminor=lwr(icol,:,20), scaleminorn2=lwr(icol,:,21), fac00=lwr(icol,:,22), &
+                   fac01=lwr(icol,:,23), fac10=lwr(icol,:,24), fac11=lwr(icol,:,25), &
+                   rat_h2oco2=lwr(icol,:,26), rat_h2oco2_1=lwr(icol,:,27), rat_h2oo3=lwr(icol,:,28), &
+                   rat_h2oo3_1=lwr(icol,:,29), rat_h2on2o=lwr(icol,:,30), rat_h2on2o_1=lwr(icol,:,31), &
+                   rat_h2och4=lwr(icol,:,32), rat_h2och4_1=lwr(icol,:,33), rat_n2oco2=lwr(icol,:,34), &
+                   rat_n2oco2_1=lwr(icol,:,35), rat_o3co2=lwr(icol,:,36), rat_o3co2_1=lwr(icol,:,37), &
+                   relqmc=lwr(icol,:,38), reicmc=lwr(icol,:,39), resnmc=lwr(icol,:,40), &
+                   totuflux=lwr(icol,:,41), totdflux=lwr(icol,:,42), fnet=lwr(icol,:,43), htr=lwr(icol,:,44), &
+                   totuclfl=lwr(icol,:,45), totdclfl=lwr(icol,:,46), fnetc=lwr(icol,:,47), &
+                   htrc=lwr(icol,:,48), totuclnlfl=lwr(icol,:,49), totdclnlfl=lwr(icol,:,50), &
+                   fnetcln=lwr(icol,:,51), htrcln=lwr(icol,:,52), atot=lwr(icol,:,53), atrans=lwr(icol,:,54), &
+                   bbugas=lwr(icol,:,55), bbutot=lwr(icol,:,56), clrurad=lwr(icol,:,57), &
+                   clrdrad=lwr(icol,:,58), uflux=lwr(icol,:,59), dflux=lwr(icol,:,60), urad=lwr(icol,:,61), &
+                   drad=lwr(icol,:,62), uclfl=lwr(icol,:,63), dclfl=lwr(icol,:,64), icldlyr=lwi(icol,:,7))
 
 
 
@@ -12878,6 +12971,8 @@ CONTAINS
 
  end do j_loop !end latitude loop.                                           
 
+ deallocate(lwr,lwi,lwkl,lwx,lwb)
+
  end subroutine rrtmg_lwrad
 
 !=================================================================================================================
@@ -12891,6 +12986,7 @@ CONTAINS
    REAL, DIMENSION( kts:kte+1 ),INTENT(INOUT)    ::    O3PROF
 
    REAL, DIMENSION( kts:kte+2 ),INTENT(IN   )    ::      Plev
+
 
 ! LOCAL VAR
   
