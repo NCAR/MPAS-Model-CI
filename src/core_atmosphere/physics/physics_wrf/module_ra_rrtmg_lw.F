@@ -2169,7 +2169,8 @@ contains
                        cldfrac, ciwp, clwp, cswp, rei, rel, res, tauc, &
                        hgt, idcor, juldat, lat, &
                        cldfmcl, ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, taucmcl, pmid, &
-                          decorr_len, cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num)
+                          decorr_len, cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num, &
+                             CDF, CDF2, iscloudy)
       !$acc routine seq
 
 ! ----- Input -----
@@ -2270,6 +2271,9 @@ contains
       integer(kind=im), intent(inout) :: seed3(:)
       integer(kind=im), intent(inout) :: seed4(:)
       real(kind=rb), intent(inout) :: rand_num(:)
+      real(kind=rb), intent(inout) :: CDF(:,:,:)
+      real(kind=rb), intent(inout) :: CDF2(:,:,:)
+      logical, intent(inout) :: iscloudy(:,:,:)
 
 ! Return if clear sky; or stop if icld out of range
       if (icld.eq.0) return
@@ -2326,7 +2330,8 @@ contains
                                hgt, decorr_len, &
                                cldfmcl, clwpmcl, ciwpmcl, cswpmcl, taucmcl, permuteseed, cldf=cldf, &
                                   Zo_inv=Zo_inv, alpha=alpha, seed1=seed1, seed2=seed2, seed3=seed3, &
-                                  seed4=seed4, rand_num=rand_num)
+                                  seed4=seed4, rand_num=rand_num, &
+                                     CDF=CDF, CDF2=CDF2, iscloudy=iscloudy)
 
       end subroutine mcica_subcol_lw
 
@@ -2335,7 +2340,8 @@ contains
       subroutine generate_stochastic_clouds(ncol, nlay, nsubcol, icld, irng, pmid, cld, clwp, ciwp, cswp, tauc, &
                                    hgt, decorr_len, &
                                    cld_stoch, clwp_stoch, ciwp_stoch, cswp_stoch, tauc_stoch, changeSeed, &
-                                      cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num)
+                                      cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num, &
+                                         CDF, CDF2, iscloudy)
       !$acc routine seq
 !-------------------------------------------------------------------------------------------------
 
@@ -2477,14 +2483,14 @@ contains
 !      real(kind=rb), parameter :: qmin   = 1.0e-10_rb   ! min cloud water and cloud ice (not used)
 
 ! Variables related to random number and seed 
-      real(kind=rb), dimension(nsubcol, ncol, nlay) :: CDF, CDF2      ! random numbers
+      real(kind=rb), dimension(:,:,:), intent(inout) :: CDF, CDF2      ! random numbers
       integer(kind=im), dimension(:), intent(inout) :: seed1, seed2, seed3, seed4 ! seed to create random number (kissvec)
       real(kind=rb), dimension(:), intent(inout) :: rand_num      ! random number (kissvec)
       integer(kind=im) :: iseed                       ! seed to create random number (Mersenne Teister)
       real(kind=rb) :: rand_num_mt                    ! random number (Mersenne Twister)
 
 ! Flag to identify cloud fraction in subcolumns
-      logical,  dimension(nsubcol, ncol, nlay) :: iscloudy   ! flag that says whether a gridbox is cloudy
+      logical,  dimension(:,:,:), intent(inout) :: iscloudy   ! flag that says whether a gridbox is cloudy
 
 ! Indices
       integer(kind=im) :: ilev, isubcol, i, n         ! indices
@@ -5198,7 +5204,7 @@ contains
                         selffac, selffrac, indself, forfac, forfrac, indfor, &
                         minorfrac, scaleminor, scaleminorn2, indminor, &
                         fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 
 ! *******************************************************************************
@@ -5468,7 +5474,7 @@ contains
       subroutine taugb1(nlayers, pavel, laytrop, jp, jt, jt1, colh2o, colbrd, fac00, fac01, fac10, &
          fac11, selffac, selffrac, indself, forfac, forfrac, indfor, minorfrac, scaleminorn2, &
          indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 
 ! ------- Modifications -------
@@ -5529,6 +5535,7 @@ contains
 ! foreign continuum is interpolated (in temperature) separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(1) + 1
@@ -5561,6 +5568,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(1) + 1
@@ -5591,7 +5599,7 @@ contains
 !----------------------------------------------------------------------------
       subroutine taugb2(nlayers, pavel, laytrop, jp, jt, jt1, colh2o, fac00, fac01, fac10, fac11, &
          selffac, selffrac, indself, forfac, forfrac, indfor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 2:  350-500 cm-1 (low key - h2o; high key - h2o)
@@ -5639,6 +5647,7 @@ contains
 ! foreign continuum is interpolated (in temperature) separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(2) + 1
@@ -5663,6 +5672,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(2) + 1
@@ -5687,7 +5697,7 @@ contains
       subroutine taugb3(nlayers, coldry, laytrop, jp, jt, jt1, colh2o, colco2, coln2o, fac00, &
          fac01, fac10, fac11, rat_h2oco2, rat_h2oco2_1, selffac, selffrac, indself, forfac, &
          forfrac, indfor, minorfrac, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 3:  500-630 cm-1 (low key - h2o,co2; low minor - n2o)
@@ -5768,6 +5778,7 @@ contains
 ! separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2oco2(lay)*colco2(lay)
@@ -5945,6 +5956,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          speccomb = colh2o(lay) + rat_h2oco2(lay)*colco2(lay)
@@ -6032,7 +6044,7 @@ contains
       subroutine taugb4(nlayers, laytrop, jp, jt, jt1, colh2o, colco2, colo3, fac00, fac01, fac10, &
          fac11, rat_h2oco2, rat_h2oco2_1, rat_o3co2, rat_o3co2_1, selffac, selffrac, indself, &
          forfac, forfrac, indfor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 4:  630-700 cm-1 (low key - h2o,co2; high key - o3,co2)
@@ -6099,6 +6111,7 @@ contains
 ! separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2oco2(lay)*colco2(lay)
@@ -6251,6 +6264,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          speccomb = colo3(lay) + rat_o3co2(lay)*colco2(lay)
@@ -6320,7 +6334,7 @@ contains
       subroutine taugb5(nlayers, wx, laytrop, jp, jt, jt1, colh2o, colco2, colo3, fac00, fac01, &
          fac10, fac11, rat_h2oco2, rat_h2oco2_1, rat_o3co2, rat_o3co2_1, selffac, selffrac, &
          indself, forfac, forfrac, indfor, minorfrac, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 5:  700-820 cm-1 (low key - h2o,co2; low minor - o3, ccl4)
@@ -6402,6 +6416,7 @@ contains
 ! interpolated (in temperature) separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2oco2(lay)*colco2(lay)
@@ -6569,6 +6584,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          speccomb = colo3(lay) + rat_o3co2(lay)*colco2(lay)
@@ -6627,7 +6643,7 @@ contains
       subroutine taugb6(nlayers, wx, coldry, laytrop, jp, jt, jt1, colh2o, colco2, fac00, fac01, &
          fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, minorfrac, indminor, &
          fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 6:  820-980 cm-1 (low key - h2o; low minor - co2)
@@ -6685,6 +6701,7 @@ contains
 ! is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
 ! In atmospheres where the amount of CO2 is too great to be considered
@@ -6727,6 +6744,7 @@ contains
 
 ! Upper atmosphere loop
 ! Nothing important goes on above laytrop in this band.
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          do ig = 1, ng6
@@ -6743,7 +6761,7 @@ contains
       subroutine taugb7(nlayers, coldry, laytrop, jp, jt, jt1, colh2o, colco2, colo3, fac00, fac01, &
          fac10, fac11, rat_h2oo3, rat_h2oo3_1, selffac, selffrac, indself, forfac, forfrac, indfor, &
          minorfrac, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 7:  980-1080 cm-1 (low key - h2o,o3; low minor - co2)
@@ -6821,6 +6839,7 @@ contains
 ! (in temperature) separately. 
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2oo3(lay)*colo3(lay)
@@ -6999,6 +7018,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
 !  In atmospheres where the amount of CO2 is too great to be considered
@@ -7047,7 +7067,7 @@ contains
       subroutine taugb8(nlayers, wx, coldry, laytrop, jp, jt, jt1, colh2o, colco2, colo3, coln2o, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          minorfrac, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 8:  1080-1180 cm-1 (low key - h2o; low minor - co2,o3,n2o)
@@ -7111,6 +7131,7 @@ contains
 ! separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
 !  In atmospheres where the amount of CO2 is too great to be considered
@@ -7158,6 +7179,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
 !  In atmospheres where the amount of CO2 is too great to be considered
@@ -7200,7 +7222,7 @@ contains
       subroutine taugb9(nlayers, coldry, laytrop, jp, jt, jt1, colh2o, coln2o, colch4, fac00, &
          fac01, fac10, fac11, rat_h2och4, rat_h2och4_1, selffac, selffrac, indself, forfac, &
          forfrac, indfor, minorfrac, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 9:  1180-1390 cm-1 (low key - h2o,ch4; low minor - n2o)
@@ -7278,6 +7300,7 @@ contains
 ! (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2och4(lay)*colch4(lay)
@@ -7456,6 +7479,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
 !  In atmospheres where the amount of N2O is too great to be considered
@@ -7492,7 +7516,7 @@ contains
 !----------------------------------------------------------------------------
       subroutine taugb10(nlayers, laytrop, jp, jt, jt1, colh2o, fac00, fac01, fac10, fac11, &
          selffac, selffrac, indself, forfac, forfrac, indfor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 10:  1390-1480 cm-1 (low key - h2o; high key - h2o)
@@ -7536,6 +7560,7 @@ contains
 ! foreign continuum is interpolated (in temperature) separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(10) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(10) + 1
@@ -7558,6 +7583,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(10) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(10) + 1
@@ -7582,7 +7608,7 @@ contains
       subroutine taugb11(nlayers, laytrop, jp, jt, jt1, colh2o, colo2, fac00, fac01, fac10, fac11, &
          selffac, selffrac, indself, forfac, forfrac, indfor, minorfrac, scaleminor, indminor, &
          fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 11:  1480-1800 cm-1 (low - h2o; low minor - o2)
@@ -7635,6 +7661,7 @@ contains
 ! foreign continuum is interpolated (in temperature) separately.
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(11) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(11) + 1
@@ -7661,6 +7688,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(11) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(11) + 1
@@ -7688,7 +7716,7 @@ contains
 !----------------------------------------------------------------------------
       subroutine taugb12(nlayers, laytrop, jp, jt, jt1, colh2o, colco2, fac00, fac01, fac10, fac11, &
          rat_h2oco2, rat_h2oco2_1, selffac, selffrac, indself, forfac, forfrac, indfor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 12:  1800-2080 cm-1 (low - h2o,co2; high - nothing)
@@ -7752,6 +7780,7 @@ contains
 ! (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2oco2(lay)*colco2(lay)
@@ -7904,6 +7933,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
 
          do ig = 1, ng12
@@ -7918,7 +7948,7 @@ contains
       subroutine taugb13(nlayers, coldry, laytrop, jp, jt, jt1, colh2o, colco2, colo3, coln2o, &
          colco, fac00, fac01, fac10, fac11, rat_h2on2o, rat_h2on2o_1, selffac, selffrac, indself, &
          forfac, forfrac, indfor, minorfrac, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 13:  2080-2250 cm-1 (low key - h2o,n2o; high minor - o3 minor)
@@ -8002,6 +8032,7 @@ contains
 ! (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2on2o(lay)*coln2o(lay)
@@ -8193,6 +8224,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          indm = indminor(lay)
          do ig = 1, ng13
@@ -8208,7 +8240,7 @@ contains
 !----------------------------------------------------------------------------
       subroutine taugb14(nlayers, laytrop, jp, jt, jt1, colco2, fac00, fac01, fac10, fac11, &
          selffac, selffrac, indself, forfac, forfrac, indfor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 14:  2250-2380 cm-1 (low - co2; high - co2)
@@ -8252,6 +8284,7 @@ contains
 ! and foreign continuum is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(14) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(14) + 1
@@ -8273,6 +8306,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(14) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(14) + 1
@@ -8292,7 +8326,7 @@ contains
       subroutine taugb15(nlayers, laytrop, jp, jt, jt1, colco2, coln2o, colbrd, fac00, fac01, &
          fac10, fac11, rat_n2oco2, rat_n2oco2_1, selffac, selffrac, indself, forfac, forfrac, &
          indfor, minorfrac, scaleminor, indminor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 15:  2380-2600 cm-1 (low - n2o,co2; low minor - n2)
@@ -8367,6 +8401,7 @@ contains
 ! (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = coln2o(lay) + rat_n2oco2(lay)*colco2(lay)
@@ -8534,6 +8569,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          do ig = 1, ng15
             taug(lay,ngs14+ig) = 0.0_rb
@@ -8546,7 +8582,7 @@ contains
 !----------------------------------------------------------------------------
       subroutine taugb16(nlayers, laytrop, jp, jt, jt1, colh2o, colch4, fac00, fac01, fac10, fac11, &
          rat_h2och4, rat_h2och4_1, selffac, selffrac, indself, forfac, forfrac, indfor, fracs, taug)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 16:  2600-3250 cm-1 (low key- h2o,ch4; high key - ch4)
@@ -8610,6 +8646,7 @@ contains
 ! (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
 
          speccomb = colh2o(lay) + rat_h2och4(lay)*colch4(lay)
@@ -8762,6 +8799,7 @@ contains
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(16) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(16) + 1
@@ -11625,7 +11663,7 @@ contains
                    clwpmc, cswpmc, taucmc, abscld, efclfrac, odcld, &
                       uradg, dradg, clruradg, clrdradg, atransg, atotg, bbugasg, bbutotg, &
                          semiss, plankbnd, secdiff, &
-                pwvcm, ncbands)
+                pwvcm, ncbands, laytrop)
       !$acc routine seq
 
 ! -------- Description --------
@@ -11869,7 +11907,7 @@ contains
                                               !   (lw aerosols/scattering not yet available)
 
 ! Atmosphere - setcoef
-      integer(kind=im) :: laytrop             ! tropopause layer index
+      integer(kind=im), intent(inout) :: laytrop             ! tropopause layer index
       integer(kind=im), intent(inout) :: jp(:)          ! lookup table index 
       integer(kind=im), intent(inout) :: jt(:)          ! lookup table index 
       integer(kind=im), intent(inout) :: jt1(:)         ! lookup table index 
@@ -12053,6 +12091,8 @@ contains
 !  Calculate the gaseous optical depths and Planck fractions for 
 !  each longwave spectral band.
 
+#if !defined(_OPENACC)
+!--- on the GPU, taumol (a vector routine) and the sum of the gaseous and aerosol optical depths are done in rrtmg_lwrad.
          call taumol(nlayers, pavel, wx, coldry, &
                      laytrop, jp, jt, jt1, planklay, planklev, plankbnd, &
                      colh2o, colco2, colo3, coln2o, colco, colch4, colo2, &
@@ -12079,6 +12119,7 @@ contains
                enddo
             enddo
          endif
+#endif
 
 ! Call the radiative transfer routine.
 ! Either routine can be called to do clear sky calculation.  If clouds
@@ -12497,10 +12538,12 @@ MODULE module_ra_rrtmg_lw
 use mpas_atmphys_constants,only : cp,g=>gravity
 use module_ra_rrtmg_vinterp,only: vinterp_ozn
 
-use parrrtm, only : nbndlw, ngptlw, mxmol, maxxsec
+use parrrtm, only : nbndlw, ngptlw, mxmol, maxxsec, mxlay
 use rrtmg_lw_init, only: rrtmg_lw_ini
 use rrtmg_lw_rad, only: rrtmg_lw
 use rrtmg_lw_rtrnmc, only: rtrnmc
+use rrtmg_lw_taumol, only: taumol
+use rrlw_wvn, only: ngb
 use mcica_subcol_gen_lw, only: mcica_subcol_lw
 
     real retab(95)
@@ -12633,19 +12676,22 @@ CONTAINS
 !--- additional local variables and arrays needed for the CAM ozone climatologyL
  real,dimension(1:noznlevels):: o3clim1d
 
-!--- work arrays of the subroutines rrtmg_lw, rtrnmc, mcica_subcol_lw, generate_stochastic_clouds, and o3data. they
-!    are allocated once for all columns, with the column index first so that neighbouring GPU threads access
-!    neighbouring memory. on the CPU, one column is used at a time:
+!--- work arrays of the subroutines rrtmg_lw, rtrnmc, taumol, mcica_subcol_lw, and generate_stochastic_clouds. on the
+!    GPU they are allocated for a chunk of columns (one gang per column, column index last); on the CPU, one column
+!    is used at a time:
  integer:: icol,ncw,nlw
- integer:: ncbands
+ integer:: ncbands,laytrop,ig
  real:: pwvcm
- real,dimension(:,:,:),allocatable:: lwr         !(ncw,0:nlw,73) 1-d real work arrays.
- integer,dimension(:,:,:),allocatable:: lwi      !(ncw,0:nlw,11) 1-d integer work arrays.
- real,dimension(:,:,:),allocatable:: lwkl,lwx    !(ncw,mxmol,0:nlw) and (ncw,maxxsec,0:nlw).
- real,dimension(:,:,:,:),allocatable:: lwb       !(ncw,0:nlw,nbndlw,3) taua, planklay, and planklev.
+ real,dimension(:,:,:),allocatable:: lwr         !(0:nlw,73,ncw) 1-d real work arrays.
+ real,dimension(:,:,:,:),allocatable:: lwp       !(1,0:nlw,3,ncw) pmid, cldf, and alpha of the McICA generator.
+ integer,dimension(:,:,:),allocatable:: lwi      !(0:nlw,11,ncw) 1-d integer work arrays.
+ real,dimension(:,:,:),allocatable:: lwkl,lwx    !(mxmol,0:nlw,ncw) and (maxxsec,0:nlw,ncw).
+ real,dimension(:,:,:,:),allocatable:: lwb       !(0:nlw,nbndlw,3,ncw) taua, planklay, and planklev.
  real,dimension(:,:,:,:),allocatable:: lwgl     !(0:nlw,ngptlw,6,ncw) fracs, taug, taut, abscld, efclfrac, and odcld.
  real,dimension(:,:,:,:),allocatable:: lwgg     !(ngptlw,0:nlw,5,ncw) cldfmc, ciwpmc, clwpmc, cswpmc, and taucmc.
  real,dimension(:,:,:,:),allocatable:: lwrg     !(ngptlw,0:nlw,8,ncw) per g-point work arrays of rtrnmc (GPU).
+ real,dimension(:,:,:,:,:),allocatable:: lwcdf  !(ngptlw,1,0:nlw,2,ncw) CDF and CDF2 of generate_stochastic_clouds.
+ logical,dimension(:,:,:,:),allocatable:: lwcl  !(ngptlw,1,0:nlw,ncw) iscloudy of generate_stochastic_clouds.
  integer:: nchunk,ic0,ic1
 
 #if defined(mpas)
@@ -12758,14 +12804,17 @@ CONTAINS
  ncw = 1
 #endif
  nlw = NLAY_MAX+1
- allocate(lwr(ncw,0:nlw,73))
- allocate(lwi(ncw,0:nlw,11))
- allocate(lwkl(ncw,mxmol,0:nlw))
- allocate(lwx(ncw,maxxsec,0:nlw))
- allocate(lwb(ncw,0:nlw,nbndlw,3))
+ allocate(lwr(0:nlw,73,ncw))
+ allocate(lwp(1,0:nlw,3,ncw))
+ allocate(lwi(0:nlw,11,ncw))
+ allocate(lwkl(mxmol,0:nlw,ncw))
+ allocate(lwx(maxxsec,0:nlw,ncw))
+ allocate(lwb(0:nlw,nbndlw,3,ncw))
  allocate(lwgl(0:nlw,ngptlw,6,ncw))
  allocate(lwgg(ngptlw,0:nlw,5,ncw))
  allocate(lwrg(ngptlw,0:nlw,8,ncw))
+ allocate(lwcdf(ngptlw,1,0:nlw,2,ncw))
+ allocate(lwcl(ngptlw,1,0:nlw,ncw))
 
  chunk_loop: do ic0 = its,ite,nchunk
  ic1 = min(ic0+nchunk-1,ite)
@@ -12778,7 +12827,7 @@ CONTAINS
 !$acc private(cliqwp,cicewp,csnowp,reliq,reice,resnow,emis,tten1d,cldfra1d,dz1d,p1d,t1d) &
 !$acc private(qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d,o3clim1d,nb,nlay) &
 !$acc private(iplon,irng,permuteseed,pcols,pver,idx_rei,k,kk,n,corr,gliqwp,gicewp) &
-!$acc private(icol,ncbands,pwvcm,gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
+!$acc private(icol,ncbands,pwvcm,laytrop,ig,gsnowp,gravmks,snow_mass_factor,dzsum,lat,nlayers,klev,wght,vark,vark1) &
 !$acc firstprivate(icld,inflglw,iceflglw,liqflglw,calc_clean_atm_diag) &
 !$acc firstprivate(co2,ch4,n2o,cfc11,cfc12,cfc22,ccl4,o2,amdw,amdo,amdo2)
 !--- latitude loop:
@@ -13204,10 +13253,11 @@ CONTAINS
                   (iplon   , ncol    , nlay    , icld    , permuteseed , irng    , play    , &
                    cldfrac , ciwpth  , clwpth  , cswpth  , rei         , rel     , res     , &
                    taucld  , hlay    , idcor   , julday  , lat         , cldfmcl , ciwpmcl , &
-                   clwpmcl , cswpmcl , reicmcl , relqmcl , resnmcl     , taucmcl, pmid=lwr(icol:icol,:,65), &
-                   decorr_len=lwr(icol:icol,0,66), cldf=lwr(icol:icol,:,67), Zo_inv=lwr(icol:icol,0,68), &
-                   alpha=lwr(icol:icol,:,69), seed1=lwi(icol:icol,0,8), seed2=lwi(icol:icol,0,9), &
-                   seed3=lwi(icol:icol,0,10), seed4=lwi(icol:icol,0,11), rand_num=lwr(icol:icol,0,70))
+                   clwpmcl , cswpmcl , reicmcl , relqmcl , resnmcl     , taucmcl, pmid=lwp(:,:,1,icol), &
+                   decorr_len=lwr(0:0,66,icol), cldf=lwp(:,:,2,icol), Zo_inv=lwr(0:0,68,icol), &
+                   alpha=lwp(:,:,3,icol), seed1=lwi(0:0,8,icol), seed2=lwi(0:0,9,icol), &
+                   seed3=lwi(0:0,10,icol), seed4=lwi(0:0,11,icol), rand_num=lwr(0:0,70,icol), &
+                      CDF=lwcdf(:,:,:,1,icol), CDF2=lwcdf(:,:,:,2,icol), iscloudy=lwcl(:,:,:,icol))
 
        !--- initialization of aerosol optical depths:
        !$acc loop seq
@@ -13228,66 +13278,89 @@ CONTAINS
                    emis    , inflglw , iceflglw , liqflglw , cldfmcl  , taucmcl , & 
                    ciwpmcl , clwpmcl , cswpmcl  , reicmcl  , relqmcl  , resnmcl , &
                    tauaer  , uflx    , dflx     , hr       , uflxc    , dflxc   , &
-                   hrc     , uflxcln , dflxcln  , calc_clean_atm_diag, pavel=lwr(icol,:,1), &
-                   tavel=lwr(icol,:,2), pz=lwr(icol,:,3), tz=lwr(icol,:,4), coldry=lwr(icol,:,5), &
-                   wbrodl=lwr(icol,:,6), wkl=lwkl(icol,:,:), wx=lwx(icol,:,:), taua=lwb(icol,:,:,1), &
-                   jp=lwi(icol,:,1), jt=lwi(icol,:,2), jt1=lwi(icol,:,3), planklay=lwb(icol,:,:,2), &
-                   planklev=lwb(icol,:,:,3), colh2o=lwr(icol,:,7), colco2=lwr(icol,:,8), colo3=lwr(icol,:,9), &
-                   coln2o=lwr(icol,:,10), colco=lwr(icol,:,11), colch4=lwr(icol,:,12), colo2=lwr(icol,:,13), &
-                   colbrd=lwr(icol,:,14), indself=lwi(icol,:,4), indfor=lwi(icol,:,5), &
-                   selffac=lwr(icol,:,15), selffrac=lwr(icol,:,16), forfac=lwr(icol,:,17), &
-                   forfrac=lwr(icol,:,18), indminor=lwi(icol,:,6), minorfrac=lwr(icol,:,19), &
-                   scaleminor=lwr(icol,:,20), scaleminorn2=lwr(icol,:,21), fac00=lwr(icol,:,22), &
-                   fac01=lwr(icol,:,23), fac10=lwr(icol,:,24), fac11=lwr(icol,:,25), &
-                   rat_h2oco2=lwr(icol,:,26), rat_h2oco2_1=lwr(icol,:,27), rat_h2oo3=lwr(icol,:,28), &
-                   rat_h2oo3_1=lwr(icol,:,29), rat_h2on2o=lwr(icol,:,30), rat_h2on2o_1=lwr(icol,:,31), &
-                   rat_h2och4=lwr(icol,:,32), rat_h2och4_1=lwr(icol,:,33), rat_n2oco2=lwr(icol,:,34), &
-                   rat_n2oco2_1=lwr(icol,:,35), rat_o3co2=lwr(icol,:,36), rat_o3co2_1=lwr(icol,:,37), &
-                   relqmc=lwr(icol,:,38), reicmc=lwr(icol,:,39), resnmc=lwr(icol,:,40), &
-                   totuflux=lwr(icol,:,41), totdflux=lwr(icol,:,42), fnet=lwr(icol,:,43), htr=lwr(icol,:,44), &
-                   totuclfl=lwr(icol,:,45), totdclfl=lwr(icol,:,46), fnetc=lwr(icol,:,47), &
-                   htrc=lwr(icol,:,48), totuclnlfl=lwr(icol,:,49), totdclnlfl=lwr(icol,:,50), &
-                   fnetcln=lwr(icol,:,51), htrcln=lwr(icol,:,52), atot=lwr(icol,:,53), atrans=lwr(icol,:,54), &
-                   bbugas=lwr(icol,:,55), bbutot=lwr(icol,:,56), clrurad=lwr(icol,:,57), &
-                   clrdrad=lwr(icol,:,58), uflux=lwr(icol,:,59), dflux=lwr(icol,:,60), urad=lwr(icol,:,61), &
-                   drad=lwr(icol,:,62), uclfl=lwr(icol,:,63), dclfl=lwr(icol,:,64), icldlyr=lwi(icol,:,7), &
+                   hrc     , uflxcln , dflxcln  , calc_clean_atm_diag, pavel=lwr(:,1,icol), &
+                   tavel=lwr(:,2,icol), pz=lwr(:,3,icol), tz=lwr(:,4,icol), coldry=lwr(:,5,icol), &
+                   wbrodl=lwr(:,6,icol), wkl=lwkl(:,:,icol), wx=lwx(:,:,icol), taua=lwb(:,:,1,icol), &
+                   jp=lwi(:,1,icol), jt=lwi(:,2,icol), jt1=lwi(:,3,icol), planklay=lwb(:,:,2,icol), &
+                   planklev=lwb(:,:,3,icol), colh2o=lwr(:,7,icol), colco2=lwr(:,8,icol), colo3=lwr(:,9,icol), &
+                   coln2o=lwr(:,10,icol), colco=lwr(:,11,icol), colch4=lwr(:,12,icol), colo2=lwr(:,13,icol), &
+                   colbrd=lwr(:,14,icol), indself=lwi(:,4,icol), indfor=lwi(:,5,icol), &
+                   selffac=lwr(:,15,icol), selffrac=lwr(:,16,icol), forfac=lwr(:,17,icol), &
+                   forfrac=lwr(:,18,icol), indminor=lwi(:,6,icol), minorfrac=lwr(:,19,icol), &
+                   scaleminor=lwr(:,20,icol), scaleminorn2=lwr(:,21,icol), fac00=lwr(:,22,icol), &
+                   fac01=lwr(:,23,icol), fac10=lwr(:,24,icol), fac11=lwr(:,25,icol), &
+                   rat_h2oco2=lwr(:,26,icol), rat_h2oco2_1=lwr(:,27,icol), rat_h2oo3=lwr(:,28,icol), &
+                   rat_h2oo3_1=lwr(:,29,icol), rat_h2on2o=lwr(:,30,icol), rat_h2on2o_1=lwr(:,31,icol), &
+                   rat_h2och4=lwr(:,32,icol), rat_h2och4_1=lwr(:,33,icol), rat_n2oco2=lwr(:,34,icol), &
+                   rat_n2oco2_1=lwr(:,35,icol), rat_o3co2=lwr(:,36,icol), rat_o3co2_1=lwr(:,37,icol), &
+                   relqmc=lwr(:,38,icol), reicmc=lwr(:,39,icol), resnmc=lwr(:,40,icol), &
+                   totuflux=lwr(:,41,icol), totdflux=lwr(:,42,icol), fnet=lwr(:,43,icol), htr=lwr(:,44,icol), &
+                   totuclfl=lwr(:,45,icol), totdclfl=lwr(:,46,icol), fnetc=lwr(:,47,icol), &
+                   htrc=lwr(:,48,icol), totuclnlfl=lwr(:,49,icol), totdclnlfl=lwr(:,50,icol), &
+                   fnetcln=lwr(:,51,icol), htrcln=lwr(:,52,icol), atot=lwr(:,53,icol), atrans=lwr(:,54,icol), &
+                   bbugas=lwr(:,55,icol), bbutot=lwr(:,56,icol), clrurad=lwr(:,57,icol), &
+                   clrdrad=lwr(:,58,icol), uflux=lwr(:,59,icol), dflux=lwr(:,60,icol), urad=lwr(:,61,icol), &
+                   drad=lwr(:,62,icol), uclfl=lwr(:,63,icol), dclfl=lwr(:,64,icol), icldlyr=lwi(:,7,icol), &
                    fracs=lwgl(:,:,1,icol), taug=lwgl(:,:,2,icol), taut=lwgl(:,:,3,icol), &
                    cldfmc=lwgg(:,:,1,icol), ciwpmc=lwgg(:,:,2,icol), clwpmc=lwgg(:,:,3,icol), &
                    cswpmc=lwgg(:,:,4,icol), taucmc=lwgg(:,:,5,icol), abscld=lwgl(:,:,4,icol), &
                    efclfrac=lwgl(:,:,5,icol), odcld=lwgl(:,:,6,icol), &
                    uradg=lwrg(:,:,1,icol), dradg=lwrg(:,:,2,icol), clruradg=lwrg(:,:,3,icol), clrdradg=lwrg(:,:,4,icol), &
                    atransg=lwrg(:,:,5,icol), atotg=lwrg(:,:,6,icol), bbugasg=lwrg(:,:,7,icol), bbutotg=lwrg(:,:,8,icol), &
-                      semiss=lwr(icol,:,71), plankbnd=lwr(icol,:,72), secdiff=lwr(icol,:,73), &
-                   pwvcm=pwvcm, ncbands=ncbands)
+                      semiss=lwr(:,71,icol), plankbnd=lwr(:,72,icol), secdiff=lwr(:,73,icol), &
+                   pwvcm=pwvcm, ncbands=ncbands, laytrop=laytrop)
 
 #if defined(_OPENACC)
+       !--- on the GPU, taumol is a vector routine (one vector lane per layer) that is called here, in gang-redundant
+       !    code, rather than from rrtmg_lw. the gaseous and aerosol optical depths are then summed as in rrtmg_lw
+       !    (taut(k,ig) = taug(k,ig) + taua(k,ngb(ig)); the first index of the work arrays starts at 0):
+       call taumol(nlayers=nlay, laytrop=laytrop, pavel=lwr(:,1,icol), wx=lwx(:,:,icol), coldry=lwr(:,5,icol), &
+                   jp=lwi(:,1,icol), jt=lwi(:,2,icol), jt1=lwi(:,3,icol), planklay=lwb(:,:,2,icol), &
+                   planklev=lwb(:,:,3,icol), plankbnd=lwr(:,72,icol), colh2o=lwr(:,7,icol), colco2=lwr(:,8,icol), &
+                   colo3=lwr(:,9,icol), coln2o=lwr(:,10,icol), colco=lwr(:,11,icol), colch4=lwr(:,12,icol), &
+                   colo2=lwr(:,13,icol), colbrd=lwr(:,14,icol), fac00=lwr(:,22,icol), fac01=lwr(:,23,icol), &
+                   fac10=lwr(:,24,icol), fac11=lwr(:,25,icol), rat_h2oco2=lwr(:,26,icol), &
+                   rat_h2oco2_1=lwr(:,27,icol), rat_h2oo3=lwr(:,28,icol), rat_h2oo3_1=lwr(:,29,icol), &
+                   rat_h2on2o=lwr(:,30,icol), rat_h2on2o_1=lwr(:,31,icol), rat_h2och4=lwr(:,32,icol), &
+                   rat_h2och4_1=lwr(:,33,icol), rat_n2oco2=lwr(:,34,icol), rat_n2oco2_1=lwr(:,35,icol), &
+                   rat_o3co2=lwr(:,36,icol), rat_o3co2_1=lwr(:,37,icol), selffac=lwr(:,15,icol), &
+                   selffrac=lwr(:,16,icol), indself=lwi(:,4,icol), forfac=lwr(:,17,icol), forfrac=lwr(:,18,icol), &
+                   indfor=lwi(:,5,icol), minorfrac=lwr(:,19,icol), scaleminor=lwr(:,20,icol), &
+                   scaleminorn2=lwr(:,21,icol), indminor=lwi(:,6,icol), fracs=lwgl(:,:,1,icol), taug=lwgl(:,:,2,icol))
+       !$acc loop seq
+       do k = 1, nlay
+          !$acc loop seq
+          do ig = 1, ngptlw
+             lwgl(k-1,ig,3,icol) = lwgl(k-1,ig,2,icol) + lwb(k-1,ngb(ig),1,icol)
+          enddo
+       enddo
        !--- on the GPU, rtrnmc is a vector routine (one vector lane per g-point) that is called here, in gang-redundant
        !    code, rather than from rrtmg_lw (a seq routine). the transfer of the fluxes is that of rrtmg_lw:
-       call rtrnmc(nlayers=nlay, istart=1, iend=nbndlw, iout=0, pz=lwr(icol,:,3), semiss=lwr(icol,:,71), &
-                   ncbands=ncbands, cldfmc=lwgg(:,:,1,icol), taucmc=lwgg(:,:,5,icol), planklay=lwb(icol,:,:,2), &
-                   planklev=lwb(icol,:,:,3), plankbnd=lwr(icol,:,72), pwvcm=pwvcm, fracs=lwgl(:,:,1,icol), &
-                   taut=lwgl(:,:,3,icol), totuflux=lwr(icol,:,41), totdflux=lwr(icol,:,42), fnet=lwr(icol,:,43), &
-                   htr=lwr(icol,:,44), totuclfl=lwr(icol,:,45), totdclfl=lwr(icol,:,46), fnetc=lwr(icol,:,47), &
-                   htrc=lwr(icol,:,48), atot=lwr(icol,:,53), atrans=lwr(icol,:,54), bbugas=lwr(icol,:,55), &
-                   bbutot=lwr(icol,:,56), clrurad=lwr(icol,:,57), clrdrad=lwr(icol,:,58), uflux=lwr(icol,:,59), &
-                   dflux=lwr(icol,:,60), urad=lwr(icol,:,61), drad=lwr(icol,:,62), uclfl=lwr(icol,:,63), &
-                   dclfl=lwr(icol,:,64), icldlyr=lwi(icol,:,7), abscld=lwgl(:,:,4,icol), efclfrac=lwgl(:,:,5,icol), &
+       call rtrnmc(nlayers=nlay, istart=1, iend=nbndlw, iout=0, pz=lwr(:,3,icol), semiss=lwr(:,71,icol), &
+                   ncbands=ncbands, cldfmc=lwgg(:,:,1,icol), taucmc=lwgg(:,:,5,icol), planklay=lwb(:,:,2,icol), &
+                   planklev=lwb(:,:,3,icol), plankbnd=lwr(:,72,icol), pwvcm=pwvcm, fracs=lwgl(:,:,1,icol), &
+                   taut=lwgl(:,:,3,icol), totuflux=lwr(:,41,icol), totdflux=lwr(:,42,icol), fnet=lwr(:,43,icol), &
+                   htr=lwr(:,44,icol), totuclfl=lwr(:,45,icol), totdclfl=lwr(:,46,icol), fnetc=lwr(:,47,icol), &
+                   htrc=lwr(:,48,icol), atot=lwr(:,53,icol), atrans=lwr(:,54,icol), bbugas=lwr(:,55,icol), &
+                   bbutot=lwr(:,56,icol), clrurad=lwr(:,57,icol), clrdrad=lwr(:,58,icol), uflux=lwr(:,59,icol), &
+                   dflux=lwr(:,60,icol), urad=lwr(:,61,icol), drad=lwr(:,62,icol), uclfl=lwr(:,63,icol), &
+                   dclfl=lwr(:,64,icol), icldlyr=lwi(:,7,icol), abscld=lwgl(:,:,4,icol), efclfrac=lwgl(:,:,5,icol), &
                    odcld=lwgl(:,:,6,icol), uradg=lwrg(:,:,1,icol), dradg=lwrg(:,:,2,icol), clruradg=lwrg(:,:,3,icol), &
                    clrdradg=lwrg(:,:,4,icol), atransg=lwrg(:,:,5,icol), atotg=lwrg(:,:,6,icol), &
-                   bbugasg=lwrg(:,:,7,icol), bbutotg=lwrg(:,:,8,icol), secdiff=lwr(icol,:,73))
+                   bbugasg=lwrg(:,:,7,icol), bbutotg=lwrg(:,:,8,icol), secdiff=lwr(:,73,icol))
        !$acc loop seq
        do k = 0, nlay
-          uflx(1,k+1) = lwr(icol,k,41)
-          dflx(1,k+1) = lwr(icol,k,42)
-          uflxc(1,k+1) = lwr(icol,k,45)
-          dflxc(1,k+1) = lwr(icol,k,46)
-          uflxcln(1,k+1) = lwr(icol,k,49)
-          dflxcln(1,k+1) = lwr(icol,k,50)
+          uflx(1,k+1) = lwr(k,41,icol)
+          dflx(1,k+1) = lwr(k,42,icol)
+          uflxc(1,k+1) = lwr(k,45,icol)
+          dflxc(1,k+1) = lwr(k,46,icol)
+          uflxcln(1,k+1) = lwr(k,49,icol)
+          dflxcln(1,k+1) = lwr(k,50,icol)
        enddo
        !$acc loop seq
        do k = 0, nlay-1
-          hr(1,k+1) = lwr(icol,k,44)
-          hrc(1,k+1) = lwr(icol,k,48)
+          hr(1,k+1) = lwr(k,44,icol)
+          hrc(1,k+1) = lwr(k,48,icol)
        enddo
 #endif
 
@@ -13348,7 +13421,7 @@ CONTAINS
 
  end do chunk_loop
 
- deallocate(lwr,lwi,lwkl,lwx,lwb,lwgl,lwgg,lwrg)
+ deallocate(lwr,lwp,lwi,lwkl,lwx,lwb,lwgl,lwgg,lwrg,lwcdf,lwcl)
 
  end subroutine rrtmg_lwrad
 
@@ -13396,9 +13469,15 @@ CONTAINS
 ! LOCAL VAR
    INTEGER :: K, JJ
 
+#if defined(_OPENACC)
+   REAL    ::  PRLEVH(1:mxlay+2),PPWRKH(32),                     &
+               O3WRK(31),PPWRK(31),O3SUM(31),PPSUM(31),          &
+               O3WIN(31),PPWIN(31),O3ANN(31),PPANN(31)
+#else
    REAL    ::  PRLEVH(kts:kte+2),PPWRKH(32),                     &
                O3WRK(31),PPWRK(31),O3SUM(31),PPSUM(31),          &
                O3WIN(31),PPWIN(31),O3ANN(31),PPANN(31)                                                       
+#endif
 
    REAL    ::  PB1, PB2, PT1, PT2
 
@@ -13429,6 +13508,10 @@ CONTAINS
           7.583,  3.620,  1.807,  0.938,  0.469/                                 
 !                                                                                
 
+#if defined(_OPENACC)
+!--- the GPU build sizes PRLEVH for at most mxlay layers (an automatic array would be allocated on the device heap):
+   if (kts .ne. 1 .or. kte .gt. mxlay) stop 'O3DATA: GPU BUILD REQUIRES KTS = 1 AND KTE <= MXLAY'
+#endif
    DO K=1,31                                                              
      PPANN(K)=PPSUM(K)                                                        
    ENDDO
