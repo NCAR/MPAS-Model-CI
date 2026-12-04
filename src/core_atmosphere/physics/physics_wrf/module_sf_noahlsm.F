@@ -12,6 +12,15 @@ USE module_model_constants, only : CP, R_D, XLF, XLV, RHOWATER, STBOLT, KARMAN
 use module_wrf_error
 #define FATAL_ERROR(M) call wrf_error_fatal(M)
 #endif
+#if defined(_OPENACC)
+!GPU builds: the soil-layer work arrays of the column routines have the fixed size NSOIL_GPU so that they are not
+!allocated on the device heap for every column (subroutine lsm in module_sf_noahdrv checks num_soil_layers).
+#define NSOIL_DIM NSOIL_GPU
+#define NROOT_DIM NSOIL_GPU
+#else
+#define NSOIL_DIM NSOIL
+#define NROOT_DIM NROOT
+#endif
 
 !ckay=KIRAN ALAPATY @ US EPA -- November 01, 2015
 !
@@ -63,6 +72,16 @@ use module_wrf_error
         REAL ::  LVCOEF_DATA
 
         CHARACTER*256  :: err_message
+#if defined(_OPENACC)
+        INTEGER, PARAMETER :: NSOIL_GPU = 4
+#endif
+!$acc declare create(LUCATS,BARE,NATURAL,LCZ_1,LCZ_2,LCZ_3,LCZ_4,LCZ_5,LCZ_6,LCZ_7,LCZ_8,LCZ_9,LCZ_10,LCZ_11, &
+!$acc                LUTYPE,NROTBL,SNUPTBL,RSTBL,RGLTBL,HSTBL,SHDTBL,MAXALB,EMISSMINTBL,EMISSMAXTBL,          &
+!$acc                LAIMINTBL,LAIMAXTBL,Z0MINTBL,Z0MAXTBL,ALBEDOMINTBL,ALBEDOMAXTBL,ZTOPVTBL,ZBOTVTBL,        &
+!$acc                TOPT_DATA,CMCMAX_DATA,CFACTR_DATA,RSMAX_DATA,SLCATS,SLTYPE,BB,DRYSMC,F11,MAXSMC,REFSMC,  &
+!$acc                SATPSI,SATDK,SATDW,WLTSMC,QTZ,SLPCATS,SLOPE_DATA,SBETA_DATA,FXEXP_DATA,CSOIL_DATA,       &
+!$acc                SALP_DATA,REFDK_DATA,REFKDT_DATA,FRZK_DATA,ZBOT_DATA,SMLOW_DATA,SMHIGH_DATA,CZIL_DATA,   &
+!$acc                LVCOEF_DATA)
 
         integer, private :: iloc, jloc
 !$omp threadprivate(iloc, jloc)
@@ -297,6 +316,7 @@ CONTAINS
 
 
       IMPLICIT NONE
+!$acc routine seq
 ! ----------------------------------------------------------------------
 
 ! DECLARATIONS - LOGICAL AND CHARACTERS
@@ -339,7 +359,7 @@ CONTAINS
       REAL, DIMENSION(1:NSOIL), INTENT(OUT):: ET
       REAL, DIMENSION(1:NSOIL), INTENT(OUT):: SMAV
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) ::  SH2O, SMC, STC
-      REAL,DIMENSION(1:NSOIL)::   RTDIS, ZSOIL
+      REAL,DIMENSION(1:NSOIL_DIM)::   RTDIS, ZSOIL
 
       REAL,INTENT(OUT)   :: ETA_KINEMATIC,BETA,DEW,DRIP,EC,EDIR,ESNOW,ETA,  &
                             ETP,FLX1,FLX2,FLX3,SHEAT,PC,RUNOFF1,RUNOFF2,    &
@@ -395,8 +415,10 @@ CONTAINS
 ! ----------------------------------------------------------------------
 !   INITIALIZATION
 ! ----------------------------------------------------------------------
+#if !defined(_OPENACC)
       ILOC = IILOC
       JLOC = JJLOC
+#endif
 
       RUNOFF1 = 0.0
       RUNOFF2 = 0.0
@@ -512,7 +534,9 @@ CONTAINS
          ELSE
             SNDENS = SNEQV / SNOWH
             IF(SNDENS > 1.0) THEN
+#if !defined(_OPENACC)
              FATAL_ERROR( 'Physical snow depth is less than snow water equiv.' )
+#endif
             ENDIF
             CALL CSNOW (SNCOND,SNDENS)
          END IF
@@ -724,6 +748,7 @@ CONTAINS
          T2V = SFCTMP * (1.0+ 0.61 * Q2 )
 
          iout=0
+#if !defined(_OPENACC)
          if(iout.eq.1) then
          print*,'before penman'
          print*,' SFCTMP',SFCTMP,'SFCPRS',SFCPRS,'CH',CH,'T2V',T2V,      &
@@ -735,6 +760,7 @@ CONTAINS
        ' ZSOIL (1)',ZSOIL(1),' DF1',DF1,'T1',T1,' STC1',STC(1),          &
         'ALBEDO',ALBEDO,'SMC',SMC,'STC',STC,'SH2O',SH2O
          endif
+#endif
 
          CALL PENMAN (SFCTMP,SFCPRS,CH,T2V,TH2,PRCP,FDOWN,T24,SSOIL,     &
                        Q2,Q2SAT,ETP,RCH,EPSCA,RR,SNOWNG,FRZGRA,          &
@@ -906,6 +932,7 @@ CONTAINS
 !   TSNOW   SNOW SURFACE TEMPERATURE (K)
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
 ! ----------------------------------------------------------------------
 ! SNOALB IS ARGUMENT REPRESENTING MAXIMUM ALBEDO OVER DEEP SNOW,
@@ -1052,6 +1079,7 @@ CONTAINS
 ! ----------------------------------------------------------------------
 
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN) :: NROOT,NSOIL
       INTEGER  K
       REAL,    INTENT(IN) :: CH,DQSDT2,HS,Q2,Q2SAT,RSMIN,RGL,RSMAX,        &
@@ -1060,7 +1088,7 @@ CONTAINS
       REAL,DIMENSION(1:NSOIL), INTENT(IN) :: SMC,ZSOIL
       REAL,    INTENT(OUT):: PC,RC,RCQ,RCS,RCSOIL,RCT
       REAL                :: DELTA,FF,GX,P,RR
-      REAL, DIMENSION(1:NSOIL) ::  PART
+      REAL, DIMENSION(1:NSOIL_DIM) ::  PART
       REAL, PARAMETER     :: SLV = 2.501000E6
 
 
@@ -1158,6 +1186,7 @@ CONTAINS
 ! CALCULATE SNOW TERMAL CONDUCTIVITY
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN) :: DSNOW
       REAL, INTENT(OUT):: SNCOND
       REAL             :: C
@@ -1200,6 +1229,7 @@ CONTAINS
 ! CALCULATE DIRECT SOIL EVAPORATION
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN) :: ETP1,SMC,BEXP,DKSAT,DWSAT,FXEXP,              &
                           SHDFAC,SMCDRY,SMCMAX,ZSOIL,SMCREF,SMCWLT
       REAL, INTENT(OUT):: EDIR
@@ -1242,6 +1272,7 @@ CONTAINS
 ! CALCULATE DIRECT SOIL EVAPORATION
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN) :: ETP1,SMC,BEXP,DKSAT,DWSAT,FXEXP,              &
                           SHDFAC,SMCDRY,SMCMAX,ZSOIL,SMCREF,SMCWLT
       REAL, INTENT(OUT):: EDIR
@@ -1342,6 +1373,7 @@ CONTAINS
 ! CORRECTION FACTOR, FRZFACT AND PARAMETER SLOPE.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN)   :: NSOIL, NROOT
       INTEGER               :: I,K
       REAL,    INTENT(IN)   :: BEXP, CFACTR,CMC,CMCMAX,DKSAT,           &
@@ -1427,6 +1459,7 @@ CONTAINS
 
   SUBROUTINE FAC2MIT(SMCMAX,FLIMIT)
     IMPLICIT NONE		
+!$acc routine seq
     REAL, INTENT(IN)  :: SMCMAX
     REAL, INTENT(OUT) :: FLIMIT
 
@@ -1480,6 +1513,7 @@ CONTAINS
 !   FREE..........SUPERCOOLED LIQUID WATER CONTENT
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN)     :: BEXP,PSIS,SH2O,SMC,SMCMAX,TKELV
       REAL, INTENT(OUT)    :: FREE
       REAL                 :: BX,DENOM,DF,DSWL,FK,SWL,SWLK
@@ -1602,6 +1636,7 @@ CONTAINS
 ! COEFFICIENTS FOR THE TRI-DIAGONAL MATRIX OF THE IMPLICIT TIME SCHEME.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       LOGICAL              :: ITAVG
       INTEGER, INTENT(IN)  :: OPT_THCND
       INTEGER, INTENT(IN)  :: NSOIL, VEGTYP, SOILTYP
@@ -1862,6 +1897,7 @@ CONTAINS
 ! CALCULATE/UPDATE THE SOIL TEMPERATURE FIELD.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN)  :: NSOIL
       INTEGER              :: K
 
@@ -1869,8 +1905,8 @@ CONTAINS
       REAL, DIMENSION(1:NSOIL), INTENT(OUT):: STCOUT
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT):: RHSTS
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT):: AI,BI,CI
-      REAL, DIMENSION(1:NSOIL) :: RHSTSin
-      REAL, DIMENSION(1:NSOIL) :: CIin
+      REAL, DIMENSION(1:NSOIL_DIM) :: RHSTSin
+      REAL, DIMENSION(1:NSOIL_DIM) :: CIin
       REAL                 :: DT
 
 ! ----------------------------------------------------------------------
@@ -1927,6 +1963,7 @@ CONTAINS
 ! PRESENT.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER, INTENT(IN)  :: OPT_THCND
       INTEGER, INTENT(IN)  :: NROOT,NSOIL,VEGTYP,SOILTYP
@@ -1947,7 +1984,7 @@ CONTAINS
       REAL, DIMENSION(1:NSOIL),INTENT(IN)     :: RTDIS,ZSOIL
       REAL, DIMENSION(1:NSOIL),INTENT(OUT)    :: ET
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) :: SMC,SH2O,STC
-      REAL, DIMENSION(1:NSOIL) :: ET1
+      REAL, DIMENSION(1:NSOIL_DIM) :: ET1
       REAL                 :: EC1,EDIR1,ETT1,DF1,ETA1,ETP1,PRCP1,YY,    &
                               YYNUM,ZZ1
 !
@@ -1955,7 +1992,7 @@ CONTAINS
 !
       REAL                       ::  XSDA_QFX, QFX_PHY, XQNORM
       INTEGER                    ::  fasdas
-      REAL , DIMENSION(1:NSOIL)  ::  EFT(NSOIL), wetty(1:NSOIL)
+      REAL , DIMENSION(1:NSOIL_DIM)  ::  EFT(NSOIL_DIM), wetty(1:NSOIL_DIM)
       REAL                       ::  EFDIR, EFC, EALL_now
       REAL, INTENT(  OUT)        ::  HCPCT_FASDAS
       REAL, INTENT(IN),OPTIONAL  ::  IRRIGATION_CHANNEL
@@ -2209,6 +2246,7 @@ CONTAINS
 ! CALLING ROUTINE FOR LATER USE.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       LOGICAL, INTENT(IN)     :: SNOWNG, FRZGRA
       REAL, INTENT(IN)        :: CH, DQSDT2,FDOWN,PRCP,                 &
                                  Q2, Q2SAT,SSOIL, SFCPRS, SFCTMP,       &
@@ -2327,6 +2365,7 @@ CONTAINS
                          LSOIL, LOCAL,LVCOEF,ZTOPV,ZBOTV)
 
       IMPLICIT NONE
+!$acc routine seq
 ! ----------------------------------------------------------------------
 ! Internally set (default valuess)
 ! all soil and vegetation parameters required for the execusion oF
@@ -2435,13 +2474,19 @@ CONTAINS
 ! ----------------------------------------------------------------------
 !
                IF (SOILTYP .gt. SLCATS) THEN
+#if !defined(_OPENACC)
                         FATAL_ERROR( 'Warning: too many input soil types' )
+#endif
                END IF
                IF (VEGTYP .gt. LUCATS) THEN
+#if !defined(_OPENACC)
                      FATAL_ERROR( 'Warning: too many input landuse types' )
+#endif
                END IF
                IF (SLOPETYP .gt. SLPCATS) THEN
+#if !defined(_OPENACC)
                      FATAL_ERROR( 'Warning: too many input slope types' )
+#endif
                END IF
 
 ! ----------------------------------------------------------------------
@@ -2506,9 +2551,11 @@ CONTAINS
 
                IF (VEGTYP .eq. BARE) SHDFAC = 0.0
                IF (NROOT .gt. NSOIL) THEN
+#if !defined(_OPENACC)
                   WRITE (err_message,*) 'Error: too many root layers ',  &
                                                  NSOIL,NROOT
                   FATAL_ERROR( err_message )
+#endif
 ! ----------------------------------------------------------------------
 ! CALCULATE ROOT DISTRIBUTION.  PRESENT VERSION ASSUMES UNIFORM
 ! DISTRIBUTION BASED ON SOIL LAYER DEPTHS.
@@ -2559,6 +2606,7 @@ CONTAINS
 ! ###                                            ### ###  ###   ###  ###
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER, INTENT(IN)   :: NSOIL
       INTEGER               :: K, KK
@@ -2614,6 +2662,7 @@ CONTAINS
 ! ON THE TEMPERATURE.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER, INTENT(IN)   :: OPT_THCND
       INTEGER, INTENT(IN)   :: NSOIL, VEGTYP, ISURBAN, SOILTYP
@@ -2626,7 +2675,7 @@ CONTAINS
       REAL, DIMENSION(1:NSOIL), INTENT(IN)    :: SMC,ZSOIL
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) :: SH2O
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) :: STC
-      REAL, DIMENSION(1:NSOIL)             :: AI, BI, CI, STCF,RHSTS
+      REAL, DIMENSION(1:NSOIL_DIM)             :: AI, BI, CI, STCF,RHSTS
       REAL, PARAMETER       :: T0 = 273.15
 
 !
@@ -2689,6 +2738,7 @@ CONTAINS
 ! CORRECTION FACTOR, FRZFACT AND PARAMETER SLOPE.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER, INTENT(IN)   :: NSOIL
       INTEGER               :: I,K
@@ -2699,7 +2749,7 @@ CONTAINS
       REAL, INTENT(INOUT)   :: CMC
       REAL, DIMENSION(1:NSOIL), INTENT(IN)   :: ET,ZSOIL
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT):: SMC, SH2O
-      REAL, DIMENSION(1:NSOIL)             :: AI, BI, CI, STCF,RHSTS, RHSTT, &
+      REAL, DIMENSION(1:NSOIL_DIM)             :: AI, BI, CI, STCF,RHSTS, RHSTT, &
                                               SICE, SH2OA, SH2OFG, SH2OIN
       REAL                  :: DUMMY, EXCESS,FRZFACT,PCPDRP,RHSCT,TRHSCT
       REAL :: FAC2
@@ -2832,6 +2882,7 @@ CONTAINS
 ! SNCOVR  FRACTIONAL SNOW COVER
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       REAL, INTENT(IN)     :: SNEQV,SNUP,SALP,SNOWH
       REAL, INTENT(OUT)    :: SNCOVR
@@ -2932,6 +2983,7 @@ CONTAINS
 ! AVAILABLE LIQUED WATER.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER, INTENT(IN)   :: K,NSOIL
       REAL, INTENT(IN)      :: BEXP, DT, PSISAT, QTOT, SMC, SMCMAX,    &
@@ -3035,6 +3087,7 @@ CONTAINS
 ! PRESENT.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER, INTENT(IN)   :: OPT_THCND
       INTEGER, INTENT(IN)   :: NROOT, NSOIL,VEGTYP,SOILTYP
@@ -3063,7 +3116,7 @@ CONTAINS
       REAL, DIMENSION(1:NSOIL),INTENT(IN)     :: RTDIS,ZSOIL
       REAL, DIMENSION(1:NSOIL),INTENT(OUT)    :: ET
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) :: SMC,SH2O,STC
-      REAL, DIMENSION(1:NSOIL) :: ET1
+      REAL, DIMENSION(1:NSOIL_DIM) :: ET1
       REAL                  :: DENOM,DSOIL,DTOT,EC1,EDIR1,ESDFLX,ETA,   &
                                ETT1, ESNOW1, ESNOW2, ETA1,ETP1,ETP2,    &
                                ETP3, ETNS1, ETANRG, ETAX, EX, FLX3X,    &
@@ -3438,6 +3491,7 @@ CONTAINS
 ! SUBROUTINE WILL RETURN NEW VALUES OF SNOWH AND SNDENS
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER                :: IPOL, J
       REAL, INTENT(IN)       :: ESD, DTSEC,TSNOW,TSOIL
@@ -3564,6 +3618,7 @@ CONTAINS
 ! Z0S     SNOW ROUGHNESS LENGTH:=0.001 (m)
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN)        :: SNCOVR, Z0BRD
       REAL, INTENT(OUT)       :: Z0
       REAL, PARAMETER         :: Z0S=0.001
@@ -3616,6 +3671,7 @@ CONTAINS
 ! SNDENS  SNOW DENSITY (G/CM3=DIMENSIONLESS FRACTION OF H2O DENSITY)
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN)        :: NEWSN, TEMP
       REAL, INTENT(INOUT)     :: SNDENS, SNOWH
       REAL                    :: DSNEW, HNEWC, SNOWHC,NEWSNC,TEMPC
@@ -3667,6 +3723,7 @@ CONTAINS
 ! COEFFICIENTS FOR THE TRI-DIAGONAL MATRIX OF THE IMPLICIT TIME SCHEME.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN)       :: NSOIL
       INTEGER                   :: IALP1, IOHINF, J, JJ,  K, KS
 
@@ -3683,7 +3740,7 @@ CONTAINS
                                                 ZSOIL
       REAL, DIMENSION(1:NSOIL), INTENT(OUT)  :: RHSTT
       REAL, DIMENSION(1:NSOIL), INTENT(OUT)  :: AI, BI, CI
-      REAL, DIMENSION(1:NSOIL)  :: DMAX
+      REAL, DIMENSION(1:NSOIL_DIM)  :: DMAX
       REAL                      :: ACRT, DD, DDT, DDZ, DDZ2, DENOM,     &
                                    DENOM2,DICE, DSMDZ, DSMDZ2, DT1,     &
                                    FCR,INFMAX,MXSMC,MXSMC2,NUMER,PDDUM, &
@@ -3962,6 +4019,7 @@ CONTAINS
 ! CONTENT VALUES.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN)       :: NSOIL
       INTEGER                   :: I, K, KK11
 
@@ -3976,8 +4034,8 @@ CONTAINS
       REAL, DIMENSION(1:NSOIL), INTENT(OUT)    :: SH2OOUT
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT)  :: RHSTT, SMC
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT)  :: AI, BI, CI
-      REAL, DIMENSION(1:NSOIL)  :: RHSTTin
-      REAL, DIMENSION(1:NSOIL)  :: CIin
+      REAL, DIMENSION(1:NSOIL_DIM)  :: RHSTTin
+      REAL, DIMENSION(1:NSOIL_DIM)  :: CIin
       REAL                      :: DDZ, RHSCT, STOT, WPLUS
 
 ! ----------------------------------------------------------------------
@@ -4090,6 +4148,7 @@ CONTAINS
 ! THE MIDDLE LAYER TEMPERATURES
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN)       :: NSOIL
       INTEGER                   :: K
       REAL, INTENT(IN)          :: TB, TU, ZBOT
@@ -4137,6 +4196,7 @@ CONTAINS
 ! June 2001 CHANGES: FROZEN SOIL CONDITION.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER, INTENT(IN)       :: SOILTYP, OPT_THCND  
       REAL, INTENT(IN)          :: QZ,  SMC, SMCMAX, SH2O, BEXP, PSISAT
       REAL, INTENT(OUT)         :: DF
@@ -4262,6 +4322,7 @@ IF ( OPT_THCND == 1 .OR. ( OPT_THCND == 2 .AND. (SOILTYP /= 4 .AND. SOILTYP /= 3
 ! LAYER.  TM IS LAYER PROGNOSTIC STATE TEMPERATURE.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER  K
 
       INTEGER  NSOIL
@@ -4366,6 +4427,7 @@ IF ( OPT_THCND == 1 .OR. ( OPT_THCND == 2 .AND. (SOILTYP /= 4 .AND. SOILTYP /= 3
 ! CALCULATE TRANSPIRATION FOR THE VEG CLASS.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       INTEGER  I
       INTEGER  K
       INTEGER  NSOIL
@@ -4379,7 +4441,7 @@ IF ( OPT_THCND == 1 .OR. ( OPT_THCND == 2 .AND. (SOILTYP /= 4 .AND. SOILTYP /= 3
       REAL     ETP1
       REAL     ETP1A
 !.....REAL PART(NSOIL)
-      REAL     GX (NROOT)
+      REAL     GX (NROOT_DIM)
       REAL     PC
       REAL     Q2
       REAL     RTDIS (NSOIL)
@@ -4471,6 +4533,7 @@ IF ( OPT_THCND == 1 .OR. ( OPT_THCND == 2 .AND. (SOILTYP /= 4 .AND. SOILTYP /= 3
 ! CALCULATE SOIL WATER DIFFUSIVITY AND SOIL HYDRAULIC CONDUCTIVITY.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL     BEXP
       REAL     DKSAT
       REAL     DWSAT
@@ -4533,6 +4596,7 @@ IF ( OPT_THCND == 1 .OR. ( OPT_THCND == 2 .AND. (SOILTYP /= 4 .AND. SOILTYP /= 3
 ! ----------------------------------------------------------------------
 
       IMPLICIT NONE
+!$acc routine seq
       REAL     WWST, WWST2, G, VKRM, EXCM, BETA, BTG, ELFC, WOLD, WNEW
       REAL     PIHF, EPSU2, EPSUST, EPSIT, EPSA, ZTMIN, ZTMAX, HPBL,     &
      & SQVISC

@@ -12,8 +12,17 @@ use module_model_constants, only : CP, R_D, XLF, XLV, RHOWATER, STBOLT
 use module_wrf_error
 #define FATAL_ERROR(M) call wrf_error_fatal(M)
 #endif
+#if defined(_OPENACC)
+!GPU builds: fixed-size soil-layer work arrays (no device-heap allocation per column), see module_sf_noahlsm.
+#define NSOIL_DIM NSOIL_GPU
+#else
+#define NSOIL_DIM NSOIL
+#endif
   use module_sf_noahlsm, only : RD, SIGMA, CPH2O, CPICE, LSUBF, EMISSI_S, &
        &                        HSTEP
+#if defined(_OPENACC)
+  use module_sf_noahlsm, only : NSOIL_GPU
+#endif
 
   PUBLIC  SFLX_SEAICE
   PRIVATE CSNOW
@@ -152,6 +161,7 @@ CONTAINS
 !  What category of argument does RIBB fall into ?????
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 ! ----------------------------------------------------------------------
       integer, intent(in) :: iiloc, jjloc
       INTEGER, INTENT(IN) :: SEAICE_ALBEDO_OPT
@@ -176,7 +186,7 @@ CONTAINS
       REAL, INTENT(IN)   :: SITHICK
       REAL, INTENT(INOUT):: RIBB
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) ::  STC
-      REAL,DIMENSION(1:NSOIL)::   ZSOIL
+      REAL,DIMENSION(1:NSOIL_DIM)::   ZSOIL
 
       REAL,INTENT(OUT)   :: ETA_KINEMATIC,DEW,ESNOW,ETA,                    &
                             ETP,FLX1,FLX2,FLX3,SHEAT,RUNOFF1,               &
@@ -205,8 +215,10 @@ CONTAINS
       REAL, PARAMETER :: LSUBS = 2.83E+6
       REAL, PARAMETER :: R = 287.04
 
+#if !defined(_OPENACC)
       iloc = iiloc
       jloc = jjloc
+#endif
 ! ----------------------------------------------------------------------
 !   INITIALIZATION
 ! ----------------------------------------------------------------------
@@ -293,7 +305,9 @@ CONTAINS
 
       SNDENS = SNEQV / SNOWH
       IF(SNDENS > 1.0) THEN
+#if !defined(_OPENACC)
          FATAL_ERROR( 'Physical snow depth is less than snow water equiv.' )
+#endif
       ENDIF
       CALL CSNOW (SNCOND,SNDENS)
 
@@ -554,6 +568,7 @@ CONTAINS
 ! CALCULATE SNOW TERMAL CONDUCTIVITY
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN) :: DSNOW
       REAL, INTENT(OUT):: SNCOND
       REAL             :: C
@@ -597,6 +612,7 @@ CONTAINS
 ! NOT FOR NON-GLACIAL LAND (ICE = 0).
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
 
       INTEGER, INTENT(IN)    :: NSOIL
@@ -718,6 +734,7 @@ CONTAINS
 ! ----------------------------------------------------------------------
 
     IMPLICIT NONE
+!$acc routine seq
     LOGICAL, INTENT(IN)     :: SNOWNG, FRZGRA
     REAL, INTENT(IN)        :: CH, DQSDT2, FDOWN, PRCP,           &
          &                     Q2, Q2SAT, SSOIL, SFCPRS, SFCTMP,  &
@@ -788,12 +805,13 @@ CONTAINS
 ! DIFFUSION EQUATION.
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER,                  INTENT(IN)    :: NSOIL
       REAL,                     INTENT(IN)    :: DF1,DT,TBOT,YY, ZZ1
       REAL, DIMENSION(1:NSOIL), INTENT(IN)    :: ZSOIL
       REAL, DIMENSION(1:NSOIL), INTENT(INOUT) :: STC
-      REAL, DIMENSION(1:NSOIL)                :: AI, BI, CI, STCF,RHSTS
+      REAL, DIMENSION(1:NSOIL_DIM)                :: AI, BI, CI, STCF,RHSTS
       INTEGER                                 :: I
       REAL, PARAMETER                         :: T0 = 273.15
 
@@ -828,6 +846,7 @@ CONTAINS
 ! PRESENT.
 ! ----------------------------------------------------------------------
     IMPLICIT NONE
+!$acc routine seq
 
     INTEGER, INTENT(IN)   :: NSOIL
     INTEGER               :: K
@@ -1099,6 +1118,7 @@ CONTAINS
 ! SUBROUTINE WILL RETURN NEW VALUES OF SNOWH AND SNDENS
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
 
       INTEGER                :: IPOL, J
       REAL, INTENT(IN)       :: ESD, DTSEC,TSNOW,TSOIL
@@ -1218,6 +1238,7 @@ CONTAINS
 ! Z0S     SNOW ROUGHNESS LENGTH:=0.001 (m)
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN)        :: SNCOVR, Z0BRD
       REAL, INTENT(OUT)       :: Z0
       REAL, PARAMETER         :: Z0S=0.001
@@ -1254,6 +1275,7 @@ CONTAINS
 ! SNDENS  SNOW DENSITY (G/CM3=DIMENSIONLESS FRACTION OF H2O DENSITY)
 ! ----------------------------------------------------------------------
       IMPLICIT NONE
+!$acc routine seq
       REAL, INTENT(IN)        :: NEWSN, TEMP
       REAL, INTENT(INOUT)     :: SNDENS, SNOWH
       REAL                    :: DSNEW, HNEWC, SNOWHC,NEWSNC,TEMPC
