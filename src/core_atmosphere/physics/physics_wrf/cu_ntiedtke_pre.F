@@ -104,49 +104,70 @@
 
  delt  = dt*stepcu
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do i = its,ite
     slimsk(i) = (abs(xland(i)-2.))
  enddo
+!$acc end parallel
 
  k = kts
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do i = its,ite
     zi(i,k) = 0.
  enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop seq
  do k = kts,kte
+!$acc loop gang vector
     do i = its,ite
        zi(i,k+1) = zi(i,k)+dz(i,k)
     enddo
  enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do k = kts,kte
     do i = its,ite
        zl(i,k)  = 0.5*(zi(i,k)+zi(i,k+1))
        dot(i,k) = -0.5*grav*rho(i,k)*(w(i,k)+w(i,k+1))
     enddo
  enddo
+!$acc end parallel
 
  pp = 0
  do k = kts,kte+1
     zz = kte + 1 - pp
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        ghti(i,zz) = zi(i,k)
        prsi(i,zz) = presi(i,k)
     enddo
+!$acc end parallel
     pp = pp + 1
  enddo
  pp = 0
  do k = kts,kte
     zz = kte-pp
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        ghtl(i,zz) = zl(i,k)
        omg(i,zz)  = dot(i,k)
        prsl(i,zz) = pres(i,k)
     enddo
+!$acc end parallel
     pp = pp + 1
  enddo
 
  pp = 0
  do k = kts,kte
     zz = kte-pp
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        tf(i,zz)  = t(i,k)
        qvf(i,zz) = qv(i,k)
@@ -155,24 +176,31 @@
        uf(i,zz)  = u(i,k)
        vf(i,zz)  = v(i,k)
     enddo
+!$acc end parallel
     pp = pp + 1
  enddo
 
  if(itimestep == 1) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte
        do i = its,ite
           qvftenz(i,k) = 0.
           thftenz(i,k) = 0.
        enddo
     enddo
+!$acc end parallel
  else
     pp = 0
     do k = kts,kte
        zz = kte-pp
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           qvftenz(i,zz) = qvften(i,k)
           thftenz(i,zz) = thften(i,k)
        enddo
+!$acc end parallel
        pp = pp + 1
     enddo
  endif
