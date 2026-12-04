@@ -123,13 +123,18 @@
  if(.not.allocated(pratec_p)   ) allocate(pratec_p(ims:ime,jms:jme)          )
  if(.not.allocated(raincv_p)   ) allocate(raincv_p(ims:ime,jms:jme)          )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do i = its,ite
  do j = jts,jte
     pratec_p(i,j) = 0._RKIND
     raincv_p(i,j) = 0._RKIND
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do i = its,ite
  do k = kts,kte
  do j = jts,jte
@@ -140,6 +145,7 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
  convection_select: select case(convection_scheme)
 
@@ -185,13 +191,18 @@
        if(.not.allocated(rqrcuten_p) ) allocate(rqrcuten_p(ims:ime,kms:kme,jms:jme))
        if(.not.allocated(rqscuten_p) ) allocate(rqscuten_p(ims:ime,kms:kme,jms:jme))
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do i = its,ite
        do j = jts,jte
           cubot_p(i,j) = DBLE(kte+1)
           cutop_p(i,j) = DBLE(kts)
        enddo
        enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do i = its,ite
        do k = kts,kte
        do j = jts,jte
@@ -200,6 +211,7 @@
        enddo
        enddo
        enddo
+!$acc end parallel
 
     case ("cu_tiedtke","cu_ntiedtke")
        if(.not.allocated(hfx_p)        ) allocate(hfx_p(ims:ime,jms:jme)                )
@@ -208,6 +220,8 @@
        if(.not.allocated(rucuten_p)    ) allocate(rucuten_p(ims:ime,kms:kme,jms:jme)    )
        if(.not.allocated(rvcuten_p)    ) allocate(rvcuten_p(ims:ime,kms:kme,jms:jme)    )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do i = its,ite
        do j = jts,jte
           hfx_p(i,j)   = 0._RKIND
@@ -215,7 +229,10 @@
           xland_p(i,j) = 0._RKIND
        enddo
        enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do i = its,ite
        do k = kts,kte
        do j = jts,jte
@@ -224,6 +241,7 @@
        enddo
        enddo
        enddo
+!$acc end parallel
 
        cu_tiedtke_select: select case(convection_scheme)
 
@@ -231,6 +249,8 @@
              if(.not.allocated(rqvdynten_p)  ) allocate(rqvdynten_p(ims:ime,kms:kme,jms:jme)  )
              if(.not.allocated(rqvdynblten_p)) allocate(rqvdynblten_p(ims:ime,kms:kme,jms:jme))
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
              do i = its,ite
              do k = kts,kte
              do j = jts,jte
@@ -239,12 +259,15 @@
              enddo
              enddo
              enddo
+!$acc end parallel
 
           case("cu_ntiedtke")
              if(.not.allocated(dx_p)     ) allocate(dx_p(ims:ime,jms:jme)             )
              if(.not.allocated(rqvften_p)) allocate(rqvften_p(ims:ime,kms:kme,jms:jme))
              if(.not.allocated(rthften_p)) allocate(rthften_p(ims:ime,kms:kme,jms:jme))
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
              do i = its,ite
              do k = kts,kte
              do j = jts,jte
@@ -253,6 +276,7 @@
              enddo
              enddo
              enddo
+!$acc end parallel
 
            case default
 
@@ -389,9 +413,12 @@
     case ("cu_kain_fritsch")
        call mpas_pool_get_array(diag_physics,'nca',nca)
        if(.not. config_do_restart) then
+!$acc parallel vector_length(32)
+!$acc loop gang vector
           do iCell = 1, nCells
              nca(iCell) = -100._RKIND
           enddo
+!$acc end parallel
        endif
        call kf_lutab(svp1,svp2,svp3,svpt0)
 
@@ -467,11 +494,14 @@
  curr_secs   = -1
  cudtacttime = -1
  adapt_step_flag = .false.
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts, jte
  do i = its, ite
     cu_act_flag(i,j) = .false.
  enddo
  enddo
+!$acc end parallel
 
 !... initialization of initflag needed in the calls cu_tiedtke and cu_ntiedtke:
  initflag = 1
@@ -666,6 +696,8 @@
  call mpas_pool_get_array(tend_physics,'rqicuten',rqicuten)
 
  do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
  do i = its,ite
     raincv_p(i,j) = raincv(i)
     pratec_p(i,j) = cuprec(i)
@@ -676,6 +708,7 @@
        rqicuten_p(i,k,j) = rqicuten(k,i)
     enddo
  enddo
+!$acc end parallel
  enddo
 
  convection_select: select case(convection_scheme)
@@ -714,6 +747,8 @@
        call mpas_pool_get_array(tend_physics,'rvcuten'   ,rvcuten   )
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
        do i = its,ite
           dx_p(i,j) = len_disp / meshDensity(i)**0.25
           area_p(i,j)          = areaCell(i)
@@ -747,6 +782,7 @@
              rvcuten_p(i,k,j)   = rvcuten(k,i)
           enddo
        enddo
+!$acc end parallel
        enddo
 
     case ("cu_kain_fritsch")
@@ -764,6 +800,8 @@
        call mpas_pool_get_array(tend_physics,'rqscuten',rqscuten)
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
        do i = its,ite
           !area of grid-cell:       
           dx_p(i,j)    = len_disp / meshDensity(i)**0.25
@@ -785,6 +823,7 @@
              w0avg_p(i,k,j) = w0avg(k,i)
           enddo
        enddo
+!$acc end parallel
        enddo
 
     case ("cu_tiedtke","cu_ntiedtke")
@@ -798,23 +837,31 @@
        call mpas_pool_get_array(tend_physics,'rvcuten'  ,rvcuten  )
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           xland_p(i,j) = xland(i)
           hfx_p(i,j)   = hfx(i)
           qfx_p(i,j)   = qfx(i)
        enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do k = kts,kte
        do i = its,ite
           rucuten_p(i,k,j) = rucuten(k,i)
           rvcuten_p(i,k,j) = rvcuten(k,i)
        enddo
        enddo
+!$acc end parallel
        enddo
 
        cu_tiedtke_select: select case(convection_scheme)
 
           case ("cu_tiedtke")
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
              do j = jts,jte
              do k = kts,kte
              do i = its,ite
@@ -823,6 +870,7 @@
              enddo
              enddo
              enddo
+!$acc end parallel
  
           case("cu_ntiedtke")
              call mpas_pool_get_config(configs,'config_len_disp',len_disp)
@@ -836,10 +884,15 @@
              call mpas_pool_get_array(tend_physics,'rthratensw',rthratensw)
              
              do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
              do i = its,ite
                 dx_p(i,j) = len_disp / meshDensity(i)**0.25
              enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
              do k = kts,kte
              do i = its,ite
                 rqvften_p(i,k,j) = rqvdynten(k,i) + rqvblten(k,i)
@@ -847,6 +900,7 @@
                                  + rthratenlw(k,i) + rthratensw(k,i)) * pi_p(i,k,j) 
              enddo
              enddo
+!$acc end parallel
              enddo
 
           case default
@@ -897,6 +951,8 @@
  call mpas_pool_get_array(tend_physics,'rqicuten',rqicuten)
 
  do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
  do i = its,ite
     raincv(i) = raincv_p(i,j)
     cuprec(i) = pratec_p(i,j)
@@ -907,6 +963,7 @@
        rqicuten(k,i) = rqicuten_p(i,k,j)
     enddo
  enddo
+!$acc end parallel
  enddo
 
  convection_select: select case(convection_scheme)
@@ -927,6 +984,8 @@
        call mpas_pool_get_array(tend_physics,'rvcuten',rvcuten)
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
        do i = its,ite
           cubot(i)         = cubot_p(i,j)
           cutop(i)         = cutop_p(i,j)
@@ -944,6 +1003,7 @@
              rvcuten(k,i)  = rvcuten_p(i,k,j)
           enddo
        enddo
+!$acc end parallel
        enddo
 
     case ("cu_kain_fritsch")
@@ -956,6 +1016,8 @@
        call mpas_pool_get_array(tend_physics,'rqscuten',rqscuten)
 
        do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
        do i = its,ite
           cubot(i) = cubot_p(i,j)
           cutop(i) = cutop_p(i,j)
@@ -966,12 +1028,15 @@
              rqscuten(k,i) = rqscuten_p(i,k,j)
           enddo                          
        enddo
+!$acc end parallel
        enddo
 
     case ("cu_tiedtke","cu_ntiedtke")
        call mpas_pool_get_array(tend_physics,'rucuten',rucuten)
        call mpas_pool_get_array(tend_physics,'rvcuten',rvcuten)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
        do j = jts,jte
        do k = kts,kte
        do i = its,ite
@@ -980,6 +1045,7 @@
        enddo
        enddo
        enddo
+!$acc end parallel
 
     case default
 
@@ -1027,6 +1093,8 @@
       call mpas_pool_get_array(tend_physics,'rqrcuten',rqrcuten)
       call mpas_pool_get_array(tend_physics,'rqscuten',rqscuten)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(k)
        do i = its, ite
           !decreases the characteristic time period that convection remains active. When nca_p
           !becomes less than the convective timestep, convective tendencies and precipitation
@@ -1050,6 +1118,7 @@
              endif
           endif
        enddo
+!$acc end parallel
 
     case default
 
@@ -1086,6 +1155,8 @@
  call mpas_pool_get_array(diag_physics,'rainc'  ,rainc  )
 
 !update the accumulated precipitation at the end of each dynamic time-step:
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do i = its, ite
     rainc(i) = rainc(i) + cuprec(i) * dt_dyn
 
@@ -1095,6 +1166,7 @@
        rainc(i)   = rainc(i) - bucket_rainc
     endif
  enddo
+!$acc end parallel
 
  end subroutine update_convection_step2
 
