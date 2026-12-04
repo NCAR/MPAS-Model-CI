@@ -240,77 +240,85 @@
    real(kind=kind_phys),   dimension(ims:ime,kms:kme,jms:jme,nmix)::       qmix
    real(kind=kind_phys),   dimension(ims:ime,kms:kme,jms:jme,nmix):: rqmixblten
 
-   !  Local tile-sized arrays for contiguous data for bl_ysu_run call.
-
-   real(kind=kind_phys),   dimension(its:ite,kts:kte,nmix) ::              &
-                                                             qmix_hv     , &
-                                                             rqmixblten_hv
-
-   real(kind=kind_phys),   dimension(its:ite,kts:kte)      ::              &
-                                                             u3d_hv      , &
-                                                             v3d_hv      , &
-                                                             t3d_hv      , &
-                                                             qv3d_hv     , &
-                                                             qc3d_hv     , &
-                                                             qi3d_hv     , &
-                                                             p3d_hv      , &
-                                                             pi3d_hv     , &
-                                                             rublten_hv  , &
-                                                             rvblten_hv  , &
-                                                             rthblten_hv , &
-                                                             rqvblten_hv , &
-                                                             rqcblten_hv , &
-                                                             rqiblten_hv , &
-                                                             dz8w_hv     , &
-                                                             exch_h_hv   , &
-                                                             exch_m_hv   , &
-                                                             rthraten_hv
-
-   real(kind=kind_phys),   dimension(its:ite,kts:kte)      ::              &
-                                                             a_u_hv      , &
-                                                             a_v_hv      , &
-                                                             a_t_hv      , &
-                                                             a_e_hv      , &
-                                                             b_u_hv      , &
-                                                             a_q_hv      , &
-                                                             b_q_hv      , &
-                                                             b_v_hv      , &
-                                                             b_t_hv      , &
-                                                             b_e_hv      , &
-                                                             dlg_hv      , &
-                                                             dl_u_hv     , &
-                                                             vlk_hv      , &
-                                                             sfk_hv
-   real(kind=kind_phys),   dimension(its:ite,kts:kte+1)    ::              &
-                                                             p3di_hv
-
-   real(kind=kind_phys),   dimension(its:ite)              ::              &
-                                                             psfc_hv     , &
-                                                             znt_hv      , &
-                                                             ust_hv      , &
-                                                             hpbl_hv     , &
-                                                             psim_hv     , &
-                                                             psih_hv     , &
-                                                             xland_hv    , &
-                                                             hfx_hv      , &
-                                                             qfx_hv      , &
-                                                             wspd_hv     , &
-                                                             br_hv       , &
-                                                             wstar_hv    , &
-                                                             delta_hv    , &
-                                                             u10_hv      , &
-                                                             v10_hv      , &
-                                                             uoce_hv     , &
-                                                             voce_hv     , &
-                                                             ctopo_hv    , &
-                                                             ctopo2_hv
-
-   integer,                dimension(its:ite)              ::              &
-                                                             kpbl2d_hv
-   real(kind=kind_phys),   dimension(its:ite)              ::              &
-                                                             frcurb_hv
+   !  Local tile-sized arrays for contiguous data for bl_ysu_run call (allocatable rather than automatic, so that
+   !  they are in managed memory and accessible on the GPU).
+   real(kind=kind_phys), dimension(:,:,:), allocatable :: &
+      qmix_hv, rqmixblten_hv
+   real(kind=kind_phys), dimension(:,:), allocatable :: &
+      u3d_hv, v3d_hv, t3d_hv, qv3d_hv, qc3d_hv, qi3d_hv, p3d_hv, pi3d_hv, rublten_hv, &
+      rvblten_hv, rthblten_hv, rqvblten_hv, rqcblten_hv, rqiblten_hv, dz8w_hv, exch_h_hv, &
+      exch_m_hv, rthraten_hv
+   real(kind=kind_phys), dimension(:,:), allocatable :: &
+      a_u_hv, a_v_hv, a_t_hv, a_e_hv, b_u_hv, a_q_hv, b_q_hv, b_v_hv, b_t_hv, b_e_hv, dlg_hv, &
+      dl_u_hv, vlk_hv, sfk_hv
+   real(kind=kind_phys), dimension(:,:), allocatable :: &
+      p3di_hv
+   real(kind=kind_phys), dimension(:), allocatable :: &
+      psfc_hv, znt_hv, ust_hv, hpbl_hv, psim_hv, psih_hv, xland_hv, hfx_hv, qfx_hv, wspd_hv, &
+      br_hv, wstar_hv, delta_hv, u10_hv, v10_hv, uoce_hv, voce_hv, ctopo_hv, ctopo2_hv
+   integer, dimension(:), allocatable :: &
+      kpbl2d_hv
+   real(kind=kind_phys), dimension(:), allocatable :: &
+      frcurb_hv
 
 !-----------------------------------------------------------------------------------------------------------------
+
+   allocate(qmix_hv(its:ite,kts:kte,nmix))
+   allocate(rqmixblten_hv(its:ite,kts:kte,nmix))
+   allocate(u3d_hv(its:ite,kts:kte))
+   allocate(v3d_hv(its:ite,kts:kte))
+   allocate(t3d_hv(its:ite,kts:kte))
+   allocate(qv3d_hv(its:ite,kts:kte))
+   allocate(qc3d_hv(its:ite,kts:kte))
+   allocate(qi3d_hv(its:ite,kts:kte))
+   allocate(p3d_hv(its:ite,kts:kte))
+   allocate(pi3d_hv(its:ite,kts:kte))
+   allocate(rublten_hv(its:ite,kts:kte))
+   allocate(rvblten_hv(its:ite,kts:kte))
+   allocate(rthblten_hv(its:ite,kts:kte))
+   allocate(rqvblten_hv(its:ite,kts:kte))
+   allocate(rqcblten_hv(its:ite,kts:kte))
+   allocate(rqiblten_hv(its:ite,kts:kte))
+   allocate(dz8w_hv(its:ite,kts:kte))
+   allocate(exch_h_hv(its:ite,kts:kte))
+   allocate(exch_m_hv(its:ite,kts:kte))
+   allocate(rthraten_hv(its:ite,kts:kte))
+   allocate(a_u_hv(its:ite,kts:kte))
+   allocate(a_v_hv(its:ite,kts:kte))
+   allocate(a_t_hv(its:ite,kts:kte))
+   allocate(a_e_hv(its:ite,kts:kte))
+   allocate(b_u_hv(its:ite,kts:kte))
+   allocate(a_q_hv(its:ite,kts:kte))
+   allocate(b_q_hv(its:ite,kts:kte))
+   allocate(b_v_hv(its:ite,kts:kte))
+   allocate(b_t_hv(its:ite,kts:kte))
+   allocate(b_e_hv(its:ite,kts:kte))
+   allocate(dlg_hv(its:ite,kts:kte))
+   allocate(dl_u_hv(its:ite,kts:kte))
+   allocate(vlk_hv(its:ite,kts:kte))
+   allocate(sfk_hv(its:ite,kts:kte))
+   allocate(p3di_hv(its:ite,kts:kte+1))
+   allocate(psfc_hv(its:ite))
+   allocate(znt_hv(its:ite))
+   allocate(ust_hv(its:ite))
+   allocate(hpbl_hv(its:ite))
+   allocate(psim_hv(its:ite))
+   allocate(psih_hv(its:ite))
+   allocate(xland_hv(its:ite))
+   allocate(hfx_hv(its:ite))
+   allocate(qfx_hv(its:ite))
+   allocate(wspd_hv(its:ite))
+   allocate(br_hv(its:ite))
+   allocate(wstar_hv(its:ite))
+   allocate(delta_hv(its:ite))
+   allocate(u10_hv(its:ite))
+   allocate(v10_hv(its:ite))
+   allocate(uoce_hv(its:ite))
+   allocate(voce_hv(its:ite))
+   allocate(ctopo_hv(its:ite))
+   allocate(ctopo2_hv(its:ite))
+   allocate(kpbl2d_hv(its:ite))
+   allocate(frcurb_hv(its:ite))
 
    l_topdown_pblmix = .false.
    if(ysu_topdown_pblmix .eq. 1) l_topdown_pblmix = .true.
@@ -319,6 +327,7 @@
 !
       !  Assign input data to local tile-sized arrays.
 
+      !$acc parallel loop gang vector collapse(3)
       do n = 1, nmix
          do k = kts, kte
             do i = its, ite
@@ -327,12 +336,14 @@
          end do
       end do
 
+      !$acc parallel loop gang vector collapse(2)
       do k = kts, kte+1
          do i = its, ite
             p3di_hv(i,k) = p3di(i,k,j)
          end do
       end do
 
+      !$acc parallel loop gang vector collapse(2)
       do k = kts, kte
          do i = its, ite
             u3d_hv(i,k) = u3d(i,k,j)
@@ -353,6 +364,7 @@
          present(b_v_bep) .and. present(b_t_bep) .and. present(b_q_bep) .and.  &
          present(b_e_bep) .and. present(dlg_bep) .and. present(dl_u_bep) .and. &
          present(sf_bep)  .and. present(vl_bep)  .and. present(frc_urb2d)) then
+         !$acc parallel loop gang vector collapse(2)
          do k = kts, kte
             do i = its,ite
                a_u_hv(i,k)  = a_u_bep(i,k,j)
@@ -371,11 +383,13 @@
                sfk_hv(i,k)  = sf_bep(i,k,j)
             enddo
          enddo
+         !$acc parallel loop gang vector
          do i = its, ite
             frcurb_hv(i) = frc_urb2d(i,j)
          enddo
       endif
 
+      !$acc parallel loop gang vector
       do i = its, ite
          psfc_hv(i) = psfc(i,j)
          znt_hv(i) = znt(i,j)
@@ -436,6 +450,7 @@
       !  Assign local data back to full-sized arrays.
       !  Only required for the INTENT(OUT) or INTENT(INOUT) arrays.
 
+      !$acc parallel loop gang vector collapse(3)
       do n = 1, nmix
          do k = kts, kte
             do i = its, ite
@@ -444,6 +459,7 @@
          end do
       end do
 
+      !$acc parallel loop gang vector collapse(2)
       do k = kts, kte
          do i = its, ite
             rublten(i,k,j) = rublten_hv(i,k)
@@ -461,6 +477,7 @@
          end do
       end do
 
+      !$acc parallel loop gang vector
       do i = its, ite
          u10(i,j) = u10_hv(i)
          v10(i,j) = v10_hv(i)
@@ -470,6 +487,18 @@
          delta(i,j) = delta_hv(i)
       end do
    enddo
+
+   deallocate(qmix_hv, rqmixblten_hv)
+   deallocate(u3d_hv, v3d_hv, t3d_hv, qv3d_hv, qc3d_hv, qi3d_hv, p3d_hv, pi3d_hv, rublten_hv, &
+      rvblten_hv, rthblten_hv, rqvblten_hv, rqcblten_hv, rqiblten_hv, dz8w_hv, exch_h_hv, &
+      exch_m_hv, rthraten_hv)
+   deallocate(a_u_hv, a_v_hv, a_t_hv, a_e_hv, b_u_hv, a_q_hv, b_q_hv, b_v_hv, b_t_hv, b_e_hv, dlg_hv, &
+      dl_u_hv, vlk_hv, sfk_hv)
+   deallocate(p3di_hv)
+   deallocate(psfc_hv, znt_hv, ust_hv, hpbl_hv, psim_hv, psih_hv, xland_hv, hfx_hv, qfx_hv, wspd_hv, &
+      br_hv, wstar_hv, delta_hv, u10_hv, v10_hv, uoce_hv, voce_hv, ctopo_hv, ctopo2_hv)
+   deallocate(kpbl2d_hv)
+   deallocate(frcurb_hv)
 
  end subroutine ysu
 
