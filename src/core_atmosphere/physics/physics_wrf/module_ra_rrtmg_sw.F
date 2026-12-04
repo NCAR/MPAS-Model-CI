@@ -8608,6 +8608,9 @@
 
       use parkind, only: im => kind_im, rb => kind_rb
 !      use parrrsw, only: ngptsw
+#if defined(_OPENACC)
+      use parrrsw, only: mxlay
+#endif
 
       implicit none
 
@@ -8674,7 +8677,12 @@
       integer(kind=im) :: ikp, ikx, jk
 
       real(kind=rb) :: zreflect
+! on the GPU, a fixed-size ztdn avoids a device heap allocation per call (vrtqdr_sw is called for each g-point):
+#if defined(_OPENACC)
+      real(kind=rb) :: ztdn(mxlay+1)
+#else
       real(kind=rb) :: ztdn(klev+1)  
+#endif
 
 ! Definitions
 !
@@ -10765,7 +10773,7 @@ CONTAINS
 !--- initialize option for the calculation of clean air upward and downward fluxes:
  calc_clean_atm_diag = 0
 
-!$acc parallel loop gang vector collapse(2) &
+!$acc parallel loop gang vector collapse(2) vector_length(32) &
 !$acc private(tsfc,landfrac,landm,snowh,icefrac,asdir,asdif,aldir,aldif,coszen,pdel,cicewp,cliqwp,csnowp) &
 !$acc private(reliq,reice,resnow,tten1d,cldfra1d,dz1d,p1d,t1d,qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d) &
 !$acc private(o3mmr,play,hlay,tlay,h2ovmr,o3vmr,co2vmr,o2vmr,ch4vmr,n2ovmr,clwpth,ciwpth,cswpth,rel,rei,res) &
