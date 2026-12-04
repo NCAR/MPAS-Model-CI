@@ -157,13 +157,18 @@
     !  Variables that are INTENT(IN) or INTENT(INOUT)
 
     !  3d, interface levels:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte+1
        do i = its,ite
           p3di_hv(i,k) = p3di(i,k,j)
        enddo
     enddo
+!$acc end parallel
 
     !  3d, layers:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte
        do i = its,ite
           rublten_hv(i,k) = rublten(i,k,j)
@@ -177,8 +182,11 @@
                 z_hv(i,k) =       z(i,k,j)
        enddo
     enddo
+!$acc end parallel
 
     !  2d:
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
           dx_hv(i) =    dx(i,j)
        var2d_hv(i) = var2d(i,j)
@@ -194,6 +202,7 @@
        ol2d3_hv(i) = ol2d3(i,j)
        ol2d4_hv(i) = ol2d4(i,j)
     enddo
+!$acc end parallel
 
     call bl_gwdo_run(sina=sina_hv,cosa=cosa_hv                &
                     ,rublten=rublten_hv,rvblten=rvblten_hv    &
@@ -217,6 +226,8 @@
     !  Variables that are INTENT(OUT) or INTENT(INOUT):
 
     !  3d, layers:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do k = kts,kte
        do i = its,ite
           rublten(i,k,j) = rublten_hv(i,k)
@@ -225,12 +236,16 @@
           dtauy3d(i,k,j) = dtauy3d_hv(i,k)
        enddo
     enddo
+!$acc end parallel
 
     !  2d:
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        dusfcg(i,j) = dusfcg_hv(i)
        dvsfcg(i,j) = dvsfcg_hv(i)
     enddo
+!$acc end parallel
 
  enddo ! Outer J-loop
 
