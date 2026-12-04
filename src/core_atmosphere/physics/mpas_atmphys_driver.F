@@ -259,10 +259,12 @@
      endif
 
     !deallocate all radiation arrays:
+#ifndef MPAS_OPENACC
     if(config_radt_sw_scheme.ne.'off' .or. config_radt_lw_scheme.ne.'off') &
        call deallocate_cloudiness
     if(config_radt_sw_scheme.ne.'off') call deallocate_radiation_sw(block%configs)
     if(config_radt_lw_scheme.ne.'off') call deallocate_radiation_lw(block%configs)
+#endif
 
     !call to surface-layer scheme:
     if(config_sfclayer_scheme .ne. 'off') then
@@ -273,7 +275,9 @@
                                cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
+#ifndef MPAS_OPENACC
        call deallocate_sfclayer(block%configs)
+#endif
     endif
 
     !call to 1d ocean mixed-layer model
@@ -289,7 +293,9 @@
                              cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
           end do
 !$OMP END PARALLEL DO
+#ifndef MPAS_OPENACC
        call deallocate_lsm
+#endif
 
        elseif(config_lsm_scheme == 'sf_noahmp') then
           do thread=1,nThreads
@@ -306,7 +312,9 @@
                              cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
        enddo
 !$OMP END PARALLEL DO
+#ifndef MPAS_OPENACC
        call deallocate_seaice(block%configs)
+#endif
 
 !$OMP PARALLEL DO
        do thread=1,nThreads
@@ -325,7 +333,9 @@
                           cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
+#ifndef MPAS_OPENACC
        call deallocate_pbl(block%configs)
+#endif
 
     endif
 
@@ -338,7 +348,9 @@
                            tend_physics,cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
+#ifndef MPAS_OPENACC
        call deallocate_gwdo(block%configs)
+#endif
     endif
 
     !call to convection scheme:
@@ -356,7 +368,9 @@
                                  cellSolveThreadStart(thread),cellSolveThreadEnd(thread))
        end do
 !$OMP END PARALLEL DO
+#ifndef MPAS_OPENACC
        call deallocate_convection(block%configs)
+#endif
     endif
     !update diagnostics:
     if(config_convection_scheme .ne. 'off') then
@@ -369,7 +383,9 @@
     end if
 
     !deallocate arrays shared by all physics parameterizations:
+#ifndef MPAS_OPENACC
     call deallocate_forall_physics(block%configs)
+#endif
 
     block => block % next
  end do 

@@ -491,7 +491,9 @@
 !... deallocation of all microphysics arrays:
 !$OMP BARRIER
 !$OMP MASTER
+#ifndef MPAS_OPENACC
  call deallocate_microphysics(configs)
+#endif
 !$OMP END MASTER
 
 !call mpas_log_write('---enter subroutine driver_microphysics:')
