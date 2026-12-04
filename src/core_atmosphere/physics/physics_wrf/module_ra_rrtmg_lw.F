@@ -2901,7 +2901,7 @@ contains
 ! ------------------------------------------------------------------------------
       subroutine cldprmc(nlayers, inflag, iceflag, liqflag, cldfmc, &
                          ciwpmc, clwpmc, cswpmc, reicmc, relqmc, resnmc, ncbands, taucmc)
-      !$acc routine seq
+      !$acc routine vector
 ! ------------------------------------------------------------------------------
 
 ! Purpose:  Compute the cloud optical depth(s) for each cloudy layer.
@@ -3036,6 +3036,7 @@ contains
 ! Main layer loop
       do lay = 1, nlayers
 
+!$acc loop vector private(cwp,radice,factor,index,fint,ib,radliq,radsno,abscoice,abscoliq,abscosno)
         do ig = 1, ngptlw
           cwp = ciwpmc(ig,lay) + clwpmc(ig,lay) + cswpmc(ig,lay)
           if (cldfmc(ig,lay) .ge. cldmin .and. &
@@ -3044,7 +3045,11 @@ contains
 ! Ice clouds and water clouds combined.
             if (inflag .eq. 0) then
 ! Cloud optical depth already defined in taucmc, return to main program
+#if defined(_OPENACC)
+               cycle
+#else
                return
+#endif
 
             elseif(inflag .eq. 1) then 
                 stop 'INFLAG = 1 OPTION NOT AVAILABLE WITH MCICA'
@@ -12069,8 +12074,11 @@ contains
 !  effective radius must be passed into cldprop.  Cloud fraction and cloud
 !  optical depth are transferred to rrtmg_lw arrays in cldprop.  
 
+#if !defined(_OPENACC)
+!--- on the GPU, cldprmc (a vector routine) is called from rrtmg_lwrad.
          call cldprmc(nlayers, inflag, iceflag, liqflag, cldfmc, ciwpmc, &
                       clwpmc, cswpmc, reicmc, relqmc, resnmc, ncbands, taucmc)
+#endif
 
 ! Calculate information needed by the radiative transfer routine
 ! that is specific to this atmosphere, especially some of the 
@@ -12543,6 +12551,7 @@ use rrtmg_lw_init, only: rrtmg_lw_ini
 use rrtmg_lw_rad, only: rrtmg_lw
 use rrtmg_lw_rtrnmc, only: rtrnmc
 use rrtmg_lw_taumol, only: taumol
+use rrtmg_lw_cldprmc, only: cldprmc
 use rrlw_wvn, only: ngb
 use mcica_subcol_gen_lw, only: mcica_subcol_lw
 
@@ -12692,6 +12701,9 @@ CONTAINS
  real,dimension(:,:,:,:),allocatable:: lwrg     !(ngptlw,0:nlw,8,ncw) per g-point work arrays of rtrnmc (GPU).
  real,dimension(:,:,:,:,:),allocatable:: lwcdf  !(ngptlw,1,0:nlw,2,ncw) CDF and CDF2 of generate_stochastic_clouds.
  logical,dimension(:,:,:,:),allocatable:: lwcl  !(ngptlw,1,0:nlw,ncw) iscloudy of generate_stochastic_clouds.
+#if defined(_OPENACC)
+ save:: lwr,lwp,lwi,lwkl,lwx,lwb,lwgl,lwgg,lwrg,lwcdf,lwcl
+#endif
  integer:: nchunk,ic0,ic1
 
 #if defined(mpas)
@@ -12804,6 +12816,27 @@ CONTAINS
  ncw = 1
 #endif
  nlw = NLAY_MAX+1
+#if defined(_OPENACC)
+!--- on the GPU, the work arrays are kept allocated (save) from one call to the next, so that the managed memory
+!    is not allocated, freed, and faulted onto the GPU again at every radiation call:
+ if(allocated(lwr)) then
+    if(any(lbound(lwr).ne.(/0,1,1/)) .or. any(ubound(lwr).ne.(/nlw,73,ncw/))) &
+       deallocate(lwr, lwp, lwi, lwkl, lwx, lwb, lwgl, lwgg, lwrg, lwcdf, lwcl)
+ endif
+ if(.not.allocated(lwr)) then
+    allocate(lwr(0:nlw,73,ncw))
+    allocate(lwp(1,0:nlw,3,ncw))
+    allocate(lwi(0:nlw,11,ncw))
+    allocate(lwkl(mxmol,0:nlw,ncw))
+    allocate(lwx(maxxsec,0:nlw,ncw))
+    allocate(lwb(0:nlw,nbndlw,3,ncw))
+    allocate(lwgl(0:nlw,ngptlw,6,ncw))
+    allocate(lwgg(ngptlw,0:nlw,5,ncw))
+    allocate(lwrg(ngptlw,0:nlw,8,ncw))
+    allocate(lwcdf(ngptlw,1,0:nlw,2,ncw))
+    allocate(lwcl(ngptlw,1,0:nlw,ncw))
+ endif
+#else
  allocate(lwr(0:nlw,73,ncw))
  allocate(lwp(1,0:nlw,3,ncw))
  allocate(lwi(0:nlw,11,ncw))
@@ -12815,6 +12848,7 @@ CONTAINS
  allocate(lwrg(ngptlw,0:nlw,8,ncw))
  allocate(lwcdf(ngptlw,1,0:nlw,2,ncw))
  allocate(lwcl(ngptlw,1,0:nlw,ncw))
+#endif
 
  chunk_loop: do ic0 = its,ite,nchunk
  ic1 = min(ic0+nchunk-1,ite)
@@ -13311,6 +13345,10 @@ CONTAINS
                    pwvcm=pwvcm, ncbands=ncbands, laytrop=laytrop)
 
 #if defined(_OPENACC)
+       !--- on the GPU, cldprmc is a vector routine (one vector lane per g-point) called here rather than from rrtmg_lw:
+       call cldprmc(nlay, inflglw, iceflglw, liqflglw, lwgg(:,:,1,icol), lwgg(:,:,2,icol), &
+                    lwgg(:,:,3,icol), lwgg(:,:,4,icol), lwr(:,39,icol), lwr(:,38,icol), lwr(:,40,icol), &
+                    ncbands, lwgg(:,:,5,icol))
        !--- on the GPU, taumol is a vector routine (one vector lane per layer) that is called here, in gang-redundant
        !    code, rather than from rrtmg_lw. the gaseous and aerosol optical depths are then summed as in rrtmg_lw
        !    (taut(k,ig) = taug(k,ig) + taua(k,ngb(ig)); the first index of the work arrays starts at 0):
@@ -13421,7 +13459,9 @@ CONTAINS
 
  end do chunk_loop
 
+#if !defined(_OPENACC)
  deallocate(lwr,lwp,lwi,lwkl,lwx,lwb,lwgl,lwgg,lwrg,lwcdf,lwcl)
+#endif
 
  end subroutine rrtmg_lwrad
 

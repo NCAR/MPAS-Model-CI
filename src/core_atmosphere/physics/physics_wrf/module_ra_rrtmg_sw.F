@@ -2215,7 +2215,7 @@
       subroutine cldprmc_sw(nlayers, inflag, iceflag, liqflag, cldfmc, &
                             ciwpmc, clwpmc, cswpmc, reicmc, relqmc, resnmc, &
                             taormc, taucmc, ssacmc, asmcmc, fsfcmc)
-      !$acc routine seq
+      !$acc routine vector
 ! ----------------------------------------------------------------------------
 
 ! Purpose: Compute the cloud optical properties for each cloudy layer
@@ -2300,6 +2300,7 @@
 
 ! Some of these initializations are done elsewhere
       do lay = 1, nlayers
+!$acc loop vector
          do ig = 1, ngptsw
             taormc(ig,lay) = taucmc(ig,lay)
 !            taucmc(ig,lay) = 0.0_rb
@@ -2312,6 +2313,9 @@
       do lay = 1, nlayers
 
 ! Main g-point interval loop
+!$acc loop vector private(cwp,radliq,radice,radsno,factor,fint,taucldorig_a,taucloud_a,ssacloud_a,ffp,ffp1, &
+!$acc ffpssa,tauiceorig,scatice,ssaice,tauice,tauliqorig,scatliq,ssaliq,tauliq,tausnoorig,scatsno,ssasno,tausno,ib, &
+!$acc index,icx,istr,fdelta,extcoice,gice,ssacoice,forwice,extcoliq,gliq,ssacoliq,forwliq,extcosno,gsno,ssacosno,forwsno)
          do ig = 1, ngptsw 
             cwp = ciwpmc(ig,lay) + clwpmc(ig,lay) + cswpmc(ig,lay)
 
@@ -11626,6 +11630,9 @@ CONTAINS
  real,dimension(:,:,:),allocatable:: swq         !(ngptsw,2,ncw) incoming flux and solar source function.
  real,dimension(:,:,:,:,:),allocatable:: swcdf  !(ngptsw,1,0:nsw,2,ncw) CDF and CDF2 of generate_stochastic_clouds_sw.
  logical,dimension(:,:,:,:),allocatable:: swcl  !(ngptsw,1,0:nsw,ncw) iscloudy of generate_stochastic_clouds_sw.
+#if defined(_OPENACC)
+ save:: swr,swp,swi,swkl,swb,swm,swz,swgl,swq,swcdf,swcl
+#endif
 #endif
 
 !--- set trace gas volume mixing ratios, 2005 values, IPCC (2007):
@@ -11682,17 +11689,25 @@ CONTAINS
  nchunk = min(2048,ite-its+1)
  ncw = nchunk*(jte-jts+1)
  nsw = kte-kts+4
- allocate(swr(0:nsw,44,ncw))
- allocate(swp(1,0:nsw,3,ncw))
- allocate(swi(0:nsw,9,ncw))
- allocate(swkl(mxmol,0:nsw,ncw))
- allocate(swb(0:nsw,nbndsw,6,ncw))
- allocate(swm(ngptsw,0:nsw,9,ncw))
- allocate(swz(0:nsw,ngptsw,50,ncw))
- allocate(swgl(0:nsw,ngptsw,2,ncw))
- allocate(swq(ngptsw,2,ncw))
- allocate(swcdf(ngptsw,1,0:nsw,2,ncw))
- allocate(swcl(ngptsw,1,0:nsw,ncw))
+!--- on the GPU, the work arrays are kept allocated (save) from one call to the next, so that the managed memory
+!    is not allocated, freed, and faulted onto the GPU again at every radiation call:
+ if(allocated(swr)) then
+    if(any(lbound(swr).ne.(/0,1,1/)) .or. any(ubound(swr).ne.(/nsw,44,ncw/))) &
+       deallocate(swr, swp, swi, swkl, swb, swm, swz, swgl, swq, swcdf, swcl)
+ endif
+ if(.not.allocated(swr)) then
+    allocate(swr(0:nsw,44,ncw))
+    allocate(swp(1,0:nsw,3,ncw))
+    allocate(swi(0:nsw,9,ncw))
+    allocate(swkl(mxmol,0:nsw,ncw))
+    allocate(swb(0:nsw,nbndsw,6,ncw))
+    allocate(swm(ngptsw,0:nsw,9,ncw))
+    allocate(swz(0:nsw,ngptsw,50,ncw))
+    allocate(swgl(0:nsw,ngptsw,2,ncw))
+    allocate(swq(ngptsw,2,ncw))
+    allocate(swcdf(ngptsw,1,0:nsw,2,ncw))
+    allocate(swcl(ngptsw,1,0:nsw,ncw))
+ endif
 #else
  nchunk = ite-its+1
 #endif
@@ -12427,9 +12442,6 @@ CONTAINS
  end do j_loop !end latitude loop.                                           
 
  end do chunk_loop
-#if defined(_OPENACC)
- deallocate(swr,swp,swi,swkl,swb,swm,swz,swgl,swq,swcdf,swcl)
-#endif
 
  end subroutine rrtmg_swrad
 
