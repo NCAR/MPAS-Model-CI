@@ -1448,7 +1448,12 @@
                        cldfrac, ciwp, clwp, cswp, rei, rel, res, tauc, ssac, asmc, fsfc, &
                        hgt, idcor, juldat, lat, &
                        cldfmcl, ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, &
+#if defined(_OPENACC)
+                       taucmcl, ssacmcl, asmcmcl, fsfcmcl, pmid, decorr_len, cldf, Zo_inv, alpha, &
+                       seed1, seed2, seed3, seed4, rand_num, CDF, CDF2, isCloudy)
+#else
                        taucmcl, ssacmcl, asmcmcl, fsfcmcl)
+#endif
       !$acc routine seq
 
 ! ----- Input -----
@@ -1529,7 +1534,11 @@
       integer(kind=im), parameter :: nsubcsw = ngptsw ! number of sub-columns (g-point intervals)
       integer(kind=im) :: ilev                        ! loop index
 
+#if defined(_OPENACC)
+      real(kind=rb), intent(inout) :: pmid(:,:)       ! layer pressures (Pa)
+#else
       real(kind=rb) :: pmid(ncol,nlay)                ! layer pressures (Pa) 
+#endif
 !      real(kind=rb) :: pdel(ncol,nlay)               ! layer pressure thickness (Pa) 
 !      real(kind=rb) :: qi(ncol,nlay)                 ! ice water (specific humidity)
 !      real(kind=rb) :: ql(ncol,nlay)                 ! liq water (specific humidity)
@@ -1540,7 +1549,16 @@
        real(kind=rb), parameter :: am4 = -25.584_rb
        real(kind=rb), parameter :: amr = 7._rb
        real(kind=rb) :: am3
+#if defined(_OPENACC)
+       real(kind=rb), intent(inout) :: decorr_len(:)  ! decorrelation length (meters)
+! work arrays of generate_stochastic_clouds_sw on the GPU (passed through, no automatic arrays on the GPU):
+       real(kind=rb), intent(inout) :: cldf(:,:), Zo_inv(:), alpha(:,:), rand_num(:)
+       integer(kind=im), intent(inout) :: seed1(:), seed2(:), seed3(:), seed4(:)
+       real(kind=rb), intent(inout) :: CDF(:,:,:), CDF2(:,:,:)
+       logical, intent(inout) :: isCloudy(:,:,:)
+#else
        real(kind=rb) :: decorr_len(ncol)              ! decorrelation length (meters)
+#endif
        real(kind=rb), parameter :: Zo_default = 2500._rb  ! default constant decorrelation length (m)
 
 ! Return if clear sky
@@ -1595,7 +1613,12 @@
                                tauc, ssac, asmc, fsfc, &
                                hgt, decorr_len, &
                                cldfmcl, clwpmcl, ciwpmcl, cswpmcl, &
+#if defined(_OPENACC)
+                               taucmcl, ssacmcl, asmcmcl, fsfcmcl, permuteseed, cldf, Zo_inv, alpha, &
+                               seed1, seed2, seed3, seed4, rand_num, CDF, CDF2, isCloudy)
+#else
                                taucmcl, ssacmcl, asmcmcl, fsfcmcl, permuteseed)
+#endif
 
       end subroutine mcica_subcol_sw
 
@@ -1605,7 +1628,12 @@
                                tauc, ssac, asmc, fsfc, &
                                hgt, decorr_len, &
                                cld_stoch, clwp_stoch, ciwp_stoch, cswp_stoch,        &
+#if defined(_OPENACC)
+                               tauc_stoch, ssac_stoch, asmc_stoch, fsfc_stoch, changeSeed, &
+                               cldf, Zo_inv, alpha, seed1, seed2, seed3, seed4, rand_num, CDF, CDF2, isCloudy)
+#else
                                tauc_stoch, ssac_stoch, asmc_stoch, fsfc_stoch, changeSeed) 
+#endif
       !$acc routine seq
 !-------------------------------------------------------------------------------------------------
 
@@ -1723,7 +1751,11 @@
                                                       !    Dimensions: (ngptsw,ncol,nlay)
 
 ! -- Local variables
+#if defined(_OPENACC)
+      real(kind=rb), intent(inout) :: cldf(:,:)       ! cloud fraction
+#else
       real(kind=rb) :: cldf(ncol,nlay)                ! cloud fraction 
+#endif
                                                       !    Dimensions: (ncol,nlay)
 
 ! Mean over the subcolumns (cloud fraction, cloud water , cloud ice) - inactive
@@ -1739,22 +1771,46 @@
       integer(kind=im) :: overlap                     ! 1 = random overlap, 2 = maximum-random,
                                                       ! 3 = maximum overlap, 4 = exponential,
                                                       ! 5 = exponential-random
+#if defined(_OPENACC)
+      real(kind=rb), intent(inout) :: Zo_inv(:)       ! inverse of decorrelation length scale (m)
+#else
       real(kind=rb)                   :: Zo_inv(ncol) ! inverse of decorrelation length scale (m)
+#endif
+#if defined(_OPENACC)
+      real(kind=rb), intent(inout) :: alpha(:,:)      ! overlap parameter
+#else
       real(kind=rb), dimension(ncol,nlay) :: alpha    ! overlap parameter
+#endif
 
 ! Constants (min value for cloud fraction and cloud water and ice)
       real(kind=rb), parameter :: cldmin = 1.0e-20_rb ! min cloud fraction
 !      real(kind=rb), parameter :: qmin   = 1.0e-10_rb   ! min cloud water and cloud ice (not used)
 
 ! Variables related to random number and seed 
+#if defined(_OPENACC)
+      real(kind=rb), dimension(:,:,:), intent(inout) :: CDF, CDF2       ! random numbers
+#else
       real(kind=rb), dimension(nsubcol, ncol, nlay) :: CDF, CDF2       ! random numbers
+#endif
+#if defined(_OPENACC)
+      integer(kind=im), dimension(:), intent(inout) :: seed1, seed2, seed3, seed4  ! seed to create random number
+#else
       integer(kind=im), dimension(ncol) :: seed1, seed2, seed3, seed4  ! seed to create random number
+#endif
+#if defined(_OPENACC)
+      real(kind=rb), dimension(:), intent(inout) :: rand_num       ! random number (kissvec)
+#else
       real(kind=rb), dimension(ncol) :: rand_num       ! random number (kissvec)
+#endif
       integer(kind=im) :: iseed                        ! seed to create random number (Mersenne Twister)
       real(kind=rb) :: rand_num_mt                     ! random number (Mersenne Twister)
 
 ! Flag to identify cloud fraction in subcolumns
+#if defined(_OPENACC)
+      logical,  dimension(:,:,:), intent(inout) :: isCloudy   ! flag that says whether a gridbox is cloudy
+#else
       logical,  dimension(nsubcol, ncol, nlay) :: isCloudy   ! flag that says whether a gridbox is cloudy
+#endif
 
 ! Indices
       integer(kind=im) :: ilev, isubcol, i, n, ngbm    ! indices
@@ -1932,9 +1988,17 @@
 
          ! generate random numbers
          do ilev = 2,nlay
+#if defined(_OPENACC)
+            do i = 1, ncol
+               do isubcol = 1, nsubcol
+                  if (CDF2(isubcol, i, ilev) < alpha(i,ilev)) CDF(isubcol,i,ilev) = CDF(isubcol,i,ilev-1)
+               enddo
+            enddo
+#else
             where (CDF2(:, :, ilev) < spread(alpha (:,ilev), dim=1, nCopies=nsubcol) )
                CDF(:,:,ilev) = CDF(:,:,ilev-1)
             end where
+#endif
          end do
 
 ! mji - Exponential-random cloud overlap option
@@ -1984,9 +2048,17 @@
        endif
        ! generate vertical correlations in random number arrays - bottom to top
        do ilev = 2,nlay
+#if defined(_OPENACC)
+          do i = 1, ncol
+             do isubcol = 1, nsubcol
+                if (CDF2(isubcol, i, ilev) < alpha(i,ilev)) CDF(isubcol,i,ilev) = CDF(isubcol,i,ilev-1)
+             enddo
+          enddo
+#else
           where (CDF2(:, :, ilev) < spread(alpha (:,ilev), dim=1, nCopies=nsubcol) )
              CDF(:,:,ilev) = CDF(:,:,ilev-1) 
           end where
+#endif
        end do
 
       end select
@@ -1994,7 +2066,15 @@
  
 ! -- generate subcolumns for homogeneous clouds -----
       do ilev = 1, nlay
+#if defined(_OPENACC)
+         do i = 1, ncol
+            do isubcol = 1, nsubcol
+               isCloudy(isubcol,i,ilev) = (CDF(isubcol,i,ilev) >= 1._rb - cldf(i,ilev))
+            enddo
+         enddo
+#else
          isCloudy(:,:,ilev) = (CDF(:,:,ilev) >= 1._rb - spread(cldf(:,ilev), dim=1, nCopies=nsubcol) )
+#endif
       enddo
 
 ! where the subcolumn is cloudy, the subcolumn cloud fraction is 1;
@@ -3300,7 +3380,7 @@
                            fac00, fac01, fac10, fac11, &
                            selffac, selffrac, indself, forfac, forfrac, indfor, &
                            sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 
 ! ******************************************************************************
@@ -3542,7 +3622,7 @@
       subroutine taumol16(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 16:  2600-3250 cm-1 (low - h2o,ch4; high - ch4)
@@ -3586,6 +3666,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -3595,6 +3678,7 @@
 ! vapor self-continuum is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          speccomb = colh2o(lay) + strrat1*colch4(lay)
          specparm = colh2o(lay)/speccomb 
@@ -3641,9 +3725,23 @@
       laysolfr = nlayers
 
 ! Upper atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = laytrop+1, nlayers
          if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
             laysolfr = lay
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = laytrop+1, nlayers
+#if !defined(_OPENACC)
+         if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
+            laysolfr = lay
+#endif
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(16) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(16) + 1
          tauray = colmol(lay) * rayl
@@ -3666,7 +3764,7 @@
       subroutine taumol17(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 17:  3250-4000 cm-1 (low - h2o,co2; high - h2o,co2)
@@ -3710,6 +3808,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -3719,6 +3820,7 @@
 ! vapor self-continuum is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          speccomb = colh2o(lay) + strrat*colco2(lay)
          specparm = colh2o(lay)/speccomb 
@@ -3765,9 +3867,23 @@
       laysolfr = nlayers
 
 ! Upper atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = laytrop+1, nlayers
          if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
             laysolfr = lay
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = laytrop+1, nlayers
+#if !defined(_OPENACC)
+         if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
+            laysolfr = lay
+#endif
          speccomb = colh2o(lay) + strrat*colco2(lay)
          specparm = colh2o(lay)/speccomb 
          if (specparm .ge. oneminus) specparm = oneminus
@@ -3814,7 +3930,7 @@
       subroutine taumol18(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 18:  4000-4650 cm-1 (low - h2o,ch4; high - ch4)
@@ -3858,6 +3974,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -3869,9 +3988,23 @@
       laysolfr = laytrop
       
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          speccomb = colh2o(lay) + strrat*colch4(lay)
          specparm = colh2o(lay)/speccomb 
          if (specparm .ge. oneminus) specparm = oneminus
@@ -3917,6 +4050,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(18) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(18) + 1
@@ -3939,7 +4073,7 @@
       subroutine taumol19(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 19:  4650-5150 cm-1 (low - h2o,co2; high - co2)
@@ -3983,6 +4117,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -3994,9 +4131,23 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop      
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          speccomb = colh2o(lay) + strrat*colco2(lay)
          specparm = colh2o(lay)/speccomb 
          if (specparm .ge. oneminus) specparm = oneminus
@@ -4042,6 +4193,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(19) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(19) + 1
@@ -4064,7 +4216,7 @@
       subroutine taumol20(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 20:  5150-6150 cm-1 (low - h2o; high - h2o)
@@ -4110,6 +4262,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4121,9 +4276,23 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(20) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(20) + 1
          inds = indself(lay)
@@ -4150,6 +4319,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(20) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(20) + 1
@@ -4177,7 +4347,7 @@
       subroutine taumol21(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 21:  6150-7700 cm-1 (low - h2o,co2; high - h2o,co2)
@@ -4221,6 +4391,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4232,9 +4405,23 @@
       laysolfr = laytrop
       
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          speccomb = colh2o(lay) + strrat*colco2(lay)
          specparm = colh2o(lay)/speccomb 
          if (specparm .ge. oneminus) specparm = oneminus
@@ -4280,6 +4467,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          speccomb = colh2o(lay) + strrat*colco2(lay)
          specparm = colh2o(lay)/speccomb 
@@ -4325,7 +4513,7 @@
       subroutine taumol22(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 22:  7700-8050 cm-1 (low - h2o,o2; high - o2)
@@ -4369,6 +4557,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray, o2adj, o2cont
@@ -4385,9 +4576,23 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          o2cont = 4.35e-4_rb*colo2(lay)/(350.0_rb*2.0_rb)
          speccomb = colh2o(lay) + o2adj*strrat*colo2(lay)
          specparm = colh2o(lay)/speccomb 
@@ -4436,6 +4641,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          o2cont = 4.35e-4_rb*colo2(lay)/(350.0_rb*2.0_rb)
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(22) + 1
@@ -4460,7 +4666,7 @@
       subroutine taumol23(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 23:  8050-12850 cm-1 (low - h2o; high - nothing)
@@ -4504,6 +4710,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4515,9 +4724,23 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(23) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(23) + 1
          inds = indself(lay)
@@ -4543,6 +4766,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          do ig = 1, ng23
 !            taug(lay,ngs22+ig) = colmol(lay) * rayl(ig)
@@ -4558,7 +4782,7 @@
       subroutine taumol24(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 24:  12850-16000 cm-1 (low - h2o,o2; high - o2)
@@ -4603,6 +4827,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4614,9 +4841,23 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          speccomb = colh2o(lay) + strrat*colo2(lay)
          specparm = colh2o(lay)/speccomb 
          if (specparm .ge. oneminus) specparm = oneminus
@@ -4664,6 +4905,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(24) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(24) + 1
@@ -4687,7 +4929,7 @@
       subroutine taumol25(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 25:  16000-22650 cm-1 (low - h2o; high - nothing)
@@ -4731,6 +4973,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4742,9 +4987,23 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = 1, laytrop
          if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
             laysolfr = min(lay+1,laytrop)
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = 1, laytrop
+#if !defined(_OPENACC)
+         if (jp(lay) .lt. layreffr .and. jp(lay+1) .ge. layreffr) &
+            laysolfr = min(lay+1,laytrop)
+#endif
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(25) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(25) + 1
 
@@ -4763,6 +5022,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          do ig = 1, ng25
             tauray = colmol(lay) * rayl(ig)
@@ -4778,7 +5038,7 @@
       subroutine taumol26(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 26:  22650-29000 cm-1 (low - nothing; high - nothing)
@@ -4821,6 +5081,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4832,6 +5095,7 @@
       laysolfr = laytrop
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          do ig = 1, ng26 
 !            taug(lay,ngs25+ig) = colmol(lay) * rayl(ig)
@@ -4843,6 +5107,7 @@
       enddo
 
 ! Upper atmosphere loop
+!$acc loop vector
       do lay = laytrop+1, nlayers
          do ig = 1, ng26
 !            taug(lay,ngs25+ig) = colmol(lay) * rayl(ig)
@@ -4858,7 +5123,7 @@
       subroutine taumol27(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 27:  29000-38000 cm-1 (low - o3; high - o3)
@@ -4902,6 +5167,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -4911,6 +5179,7 @@
 ! vapor self-continuum is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(27) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(27) + 1
@@ -4930,9 +5199,23 @@
       laysolfr = nlayers
 
 ! Upper atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = laytrop+1, nlayers
          if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
             laysolfr = lay
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = laytrop+1, nlayers
+#if !defined(_OPENACC)
+         if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
+            laysolfr = lay
+#endif
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(27) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(27) + 1
 
@@ -4955,7 +5238,7 @@
       subroutine taumol28(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 28:  38000-50000 cm-1 (low - o3,o2; high - o3,o2)
@@ -4999,6 +5282,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -5008,6 +5294,7 @@
 ! vapor self-continuum is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          speccomb = colo3(lay) + strrat*colo2(lay)
          specparm = colo3(lay)/speccomb 
@@ -5045,9 +5332,23 @@
       laysolfr = nlayers
 
 ! Upper atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = laytrop+1, nlayers
          if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
             laysolfr = lay
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = laytrop+1, nlayers
+#if !defined(_OPENACC)
+         if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
+            laysolfr = lay
+#endif
          speccomb = colo3(lay) + strrat*colo2(lay)
          specparm = colo3(lay)/speccomb 
          if (specparm .ge. oneminus) specparm = oneminus
@@ -5089,7 +5390,7 @@
       subroutine taumol29(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
          fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
          sfluxzen, taug, taur)
-      !$acc routine seq
+      !$acc routine vector
 !----------------------------------------------------------------------------
 !
 !     band 29:  820-2600 cm-1 (low - h2o; high - co2)
@@ -5133,6 +5434,9 @@
 ! Local
 
       integer(kind=im) :: ig, ind0, ind1, inds, indf, js, lay, laysolfr
+#if defined(_OPENACC)
+      integer(kind=im) :: lsol
+#endif
       real(kind=rb) :: fac000, fac001, fac010, fac011, fac100, fac101, &
                        fac110, fac111, fs, speccomb, specmult, specparm, &
                        tauray
@@ -5142,6 +5446,7 @@
 ! vapor self-continuum is interpolated (in temperature) separately.  
 
 ! Lower atmosphere loop
+!$acc loop vector
       do lay = 1, laytrop
          ind0 = ((jp(lay)-1)*5+(jt(lay)-1))*nspa(29) + 1
          ind1 = (jp(lay)*5+(jt1(lay)-1))*nspa(29) + 1
@@ -5170,9 +5475,23 @@
       laysolfr = nlayers
 
 ! Upper atmosphere loop
+#if defined(_OPENACC)
+! on the GPU the layers below are done in parallel: find first the layer at which the solar source
+! function is set, as in the sequential loop
+      lsol = 0
       do lay = laytrop+1, nlayers
          if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
             laysolfr = lay
+         if (lay .eq. laysolfr) lsol = lay
+      enddo
+      laysolfr = lsol
+#endif
+!$acc loop vector
+      do lay = laytrop+1, nlayers
+#if !defined(_OPENACC)
+         if (jp(lay-1) .lt. layreffr .and. jp(lay) .ge. layreffr) &
+            laysolfr = lay
+#endif
          ind0 = ((jp(lay)-13)*5+(jt(lay)-1))*nspb(29) + 1
          ind1 = ((jp(lay)-12)*5+(jt1(lay)-1))*nspb(29) + 1
          tauray = colmol(lay) * rayl
@@ -8774,7 +9093,7 @@
       use parrrsw, only : nbndsw, ngptsw, mxmol, jpband
       use rrsw_tbl, only : tblint, bpade, od_lo, exp_tbl
       use rrsw_vsn, only : hvrspc, hnamspc
-      use rrsw_wvn, only : ngc, ngs
+      use rrsw_wvn, only : ngc, ngs, ngb
       use rrtmg_sw_reftra, only: reftra_sw
       use rrtmg_sw_taumol, only: taumol_sw
       use rrtmg_sw_vrtqdr, only: vrtqdr_sw
@@ -8795,7 +9114,6 @@
              selffac, selffrac, indself, forfac, forfrac, indfor, &
              pbbfd, pbbfu, pbbcd, pbbcu, puvfd, puvcd, pnifd, pnicd, &
              pbbfddir, pbbcddir, puvfddir, puvcddir, pnifddir, pnicddir)
-      !$acc routine seq
 ! ---------------------------------------------------------------------------
 !
 ! Purpose: Contains spectral loop to compute the shortwave radiative fluxes, 
@@ -9365,6 +9683,559 @@
 
       end subroutine spcvmc_sw
 
+#if defined(_OPENACC)
+!----------------------------------------------------------------------------
+! GPU version of spcvmc_sw: one vector lane per g-point. The arrays that are local to the g-point loop in spcvmc_sw
+! have a g-point dimension here and are passed in, and the gaseous optical depths come from taumol_sw, which is
+! called before. The arithmetic is that of spcvmc_sw; the fluxes are summed over the g-points in the same order.
+!----------------------------------------------------------------------------
+      subroutine spcvmc_sw_gpu &
+            (nlayers, istart, iend, icpr, iout, &
+             pavel, tavel, pz, tz, tbound, palbd, palbp, &
+             pcldfmc, ptaucmc, pasycmc, pomgcmc, ptaormc, &
+             ptaua, pasya, pomga, prmu0, coldry, wkl, adjflux, &
+             laytrop, layswtch, laylow, jp, jt, jt1, &
+             co2mult, colch4, colco2, colh2o, colmol, coln2o, colo2, colo3, &
+             fac00, fac01, fac10, fac11, &
+             selffac, selffrac, indself, forfac, forfrac, indfor, &
+             pbbfd, pbbfu, pbbcd, pbbcu, puvfd, puvcd, pnifd, pnicd, &
+             pbbfddir, pbbcddir, puvfddir, puvcddir, pnifddir, pnicddir, &
+             lrtchkclr, lrtchkcld, zdbt, zdbt_nodel, zgc, zgcc, zgco, zomc, zomcc, zomco, zrdnd, &
+             zrdndc, zref, zrefc, zrefo, zrefd, zrefdc, zrefdo, zrup, zrupd, zrupc, zrupdc, zs1, &
+             ztauc, ztauo, ztdn, ztdnd, ztdbt, ztoc, ztor, ztra, ztrac, ztrao, ztrad, ztradc, ztrado, &
+             zdbtc, ztdbtc, zdbtc_nodel, ztdbt_nodel, ztdbtc_nodel, &
+             zincflx, ztaug, ztaur, zsflxzen, zcd, zcu, zfd, zfu)
+      !$acc routine vector
+! ---------------------------------------------------------------------------
+!
+! Purpose: Contains spectral loop to compute the shortwave radiative fluxes, 
+!          using the two-stream method of H. Barker and McICA, the Monte-Carlo
+!          Independent Column Approximation, for the representation of 
+!          sub-grid cloud variability (i.e. cloud overlap).
+!
+! Interface:  *spcvmc_sw* is called from *rrtmg_sw.F90* or rrtmg_sw.1col.F90*
+!
+! Method:
+!    Adapted from two-stream model of H. Barker;
+!    Two-stream model options (selected with kmodts in rrtmg_sw_reftra.F90):
+!        1: Eddington, 2: PIFM, Zdunkowski et al., 3: discret ordinates
+!
+! Modifications:
+!
+! Original: H. Barker
+! Revision: Merge with RRTMG_SW: J.-J.Morcrette, ECMWF, Feb 2003
+! Revision: Add adjustment for Earth/Sun distance : MJIacono, AER, Oct 2003
+! Revision: Bug fix for use of PALBP and PALBD: MJIacono, AER, Nov 2003
+! Revision: Bug fix to apply delta scaling to clear sky: AER, Dec 2004
+! Revision: Code modified so that delta scaling is not done in cloudy profiles
+!           if routine cldprop is used; delta scaling can be applied by swithcing
+!           code below if cldprop is not used to get cloud properties. 
+!           AER, Jan 2005
+! Revision: Modified to use McICA: MJIacono, AER, Nov 2005
+! Revision: Uniform formatting for RRTMG: MJIacono, AER, Jul 2006 
+! Revision: Use exponential lookup table for transmittance: MJIacono, AER, 
+!           Aug 2007 
+!
+! ------------------------------------------------------------------
+
+! ------- Declarations ------
+
+! ------- Input -------
+
+      integer(kind=im), intent(in) :: nlayers
+      integer(kind=im), intent(in) :: istart
+      integer(kind=im), intent(in) :: iend
+      integer(kind=im), intent(in) :: icpr
+      integer(kind=im), intent(in) :: iout
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: layswtch
+      integer(kind=im), intent(in) :: laylow
+
+      integer(kind=im), intent(in) :: indfor(:)
+                                                               !   Dimensions: (nlayers)
+      integer(kind=im), intent(in) :: indself(:)
+                                                               !   Dimensions: (nlayers)
+      integer(kind=im), intent(in) :: jp(:)
+                                                               !   Dimensions: (nlayers)
+      integer(kind=im), intent(in) :: jt(:)
+                                                               !   Dimensions: (nlayers)
+      integer(kind=im), intent(in) :: jt1(:)
+                                                               !   Dimensions: (nlayers)
+
+      real(kind=rb), intent(in) :: pavel(:)                    ! layer pressure (hPa, mb) 
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: tavel(:)                    ! layer temperature (K)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: pz(0:)                      ! level (interface) pressure (hPa, mb)
+                                                               !   Dimensions: (0:nlayers)
+      real(kind=rb), intent(in) :: tz(0:)                      ! level temperatures (hPa, mb)
+                                                               !   Dimensions: (0:nlayers)
+      real(kind=rb), intent(in) :: tbound                      ! surface temperature (K)
+      real(kind=rb), intent(in) :: wkl(:,:)                    ! molecular amounts (mol/cm2) 
+                                                               !   Dimensions: (mxmol,nlayers)
+      real(kind=rb), intent(in) :: coldry(:)                   ! dry air column density (mol/cm2)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: colmol(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: adjflux(:)                  ! Earth/Sun distance adjustment
+                                                               !   Dimensions: (jpband)
+
+      real(kind=rb), intent(in) :: palbd(:)                    ! surface albedo (diffuse)
+                                                               !   Dimensions: (nbndsw)
+      real(kind=rb), intent(in) :: palbp(:)                    ! surface albedo (direct)
+                                                               !   Dimensions: (nbndsw)
+      real(kind=rb), intent(in) :: prmu0                       ! cosine of solar zenith angle
+      real(kind=rb), intent(in) :: pcldfmc(:,:)                ! cloud fraction [mcica]
+                                                               !   Dimensions: (nlayers,ngptsw)
+      real(kind=rb), intent(in) :: ptaucmc(:,:)                ! cloud optical depth [mcica]
+                                                               !   Dimensions: (nlayers,ngptsw)
+      real(kind=rb), intent(in) :: pasycmc(:,:)                ! cloud asymmetry parameter [mcica]
+                                                               !   Dimensions: (nlayers,ngptsw)
+      real(kind=rb), intent(in) :: pomgcmc(:,:)                ! cloud single scattering albedo [mcica]
+                                                               !   Dimensions: (nlayers,ngptsw)
+      real(kind=rb), intent(in) :: ptaormc(:,:)                ! cloud optical depth, non-delta scaled [mcica]
+                                                               !   Dimensions: (nlayers,ngptsw)
+      real(kind=rb), intent(in) :: ptaua(:,:)                  ! aerosol optical depth
+                                                               !   Dimensions: (nlayers,nbndsw)
+      real(kind=rb), intent(in) :: pasya(:,:)                  ! aerosol asymmetry parameter
+                                                               !   Dimensions: (nlayers,nbndsw)
+      real(kind=rb), intent(in) :: pomga(:,:)                  ! aerosol single scattering albedo
+                                                               !   Dimensions: (nlayers,nbndsw)
+
+      real(kind=rb), intent(in) :: colh2o(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: colco2(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: colch4(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: co2mult(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: colo3(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: colo2(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: coln2o(:)
+                                                               !   Dimensions: (nlayers)
+
+      real(kind=rb), intent(in) :: forfac(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: forfrac(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: selffac(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: selffrac(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: fac00(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: fac01(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: fac10(:)
+                                                               !   Dimensions: (nlayers)
+      real(kind=rb), intent(in) :: fac11(:)
+                                                               !   Dimensions: (nlayers)
+
+! ------- Output -------
+                                                               !   All Dimensions: (nlayers+1)
+      real(kind=rb), intent(out) :: pbbcd(:)
+      real(kind=rb), intent(out) :: pbbcu(:)
+      real(kind=rb), intent(out) :: pbbfd(:)
+      real(kind=rb), intent(out) :: pbbfu(:)
+      real(kind=rb), intent(out) :: pbbfddir(:)
+      real(kind=rb), intent(out) :: pbbcddir(:)
+
+      real(kind=rb), intent(out) :: puvcd(:)
+      real(kind=rb), intent(out) :: puvfd(:)
+      real(kind=rb), intent(out) :: puvcddir(:)
+      real(kind=rb), intent(out) :: puvfddir(:)
+
+      real(kind=rb), intent(out) :: pnicd(:)
+      real(kind=rb), intent(out) :: pnifd(:)
+      real(kind=rb), intent(out) :: pnicddir(:)
+      real(kind=rb), intent(out) :: pnifddir(:)
+
+! Output - inactive                                            !   All Dimensions: (nlayers+1)
+!      real(kind=rb), intent(out) :: puvcu(:)
+!      real(kind=rb), intent(out) :: puvfu(:)
+!      real(kind=rb), intent(out) :: pnicu(:)
+!      real(kind=rb), intent(out) :: pnifu(:)
+!      real(kind=rb), intent(out) :: pvscd(:)
+!      real(kind=rb), intent(out) :: pvscu(:)
+!      real(kind=rb), intent(out) :: pvsfd(:)
+!      real(kind=rb), intent(out) :: pvsfu(:)
+
+! ------- Local -------
+
+      logical, intent(inout) :: lrtchkclr(:,:),lrtchkcld(:,:)
+
+      integer(kind=im)  :: klev
+      integer(kind=im) :: ib1, ib2, ibm, igt, ikl, ikp, ikx
+      integer(kind=im) :: iw, jb, jg, jl, jk
+!      integer(kind=im), parameter :: nuv = ?? 
+!      integer(kind=im), parameter :: nvs = ?? 
+      integer(kind=im) :: itind
+
+      real(kind=rb) :: tblind, ze1
+      real(kind=rb) :: zclear, zcloud
+      real(kind=rb), intent(inout) :: zdbt(:,:), zdbt_nodel(:,:)
+      real(kind=rb), intent(inout) :: zgc(:,:), zgcc(:,:), zgco(:,:)
+      real(kind=rb), intent(inout) :: zomc(:,:), zomcc(:,:), zomco(:,:)
+      real(kind=rb), intent(inout) :: zrdnd(:,:), zrdndc(:,:)
+      real(kind=rb), intent(inout) :: zref(:,:), zrefc(:,:), zrefo(:,:)
+      real(kind=rb), intent(inout) :: zrefd(:,:), zrefdc(:,:), zrefdo(:,:)
+      real(kind=rb), intent(inout) :: zrup(:,:), zrupd(:,:)
+      real(kind=rb), intent(inout) :: zrupc(:,:), zrupdc(:,:)
+      real(kind=rb), intent(inout) :: zs1(:,:)
+      real(kind=rb), intent(inout) :: ztauc(:,:), ztauo(:,:)
+      real(kind=rb), intent(inout) :: ztdn(:,:), ztdnd(:,:), ztdbt(:,:)
+      real(kind=rb), intent(inout) :: ztoc(:,:), ztor(:,:)
+      real(kind=rb), intent(inout) :: ztra(:,:), ztrac(:,:), ztrao(:,:)
+      real(kind=rb), intent(inout) :: ztrad(:,:), ztradc(:,:), ztrado(:,:)
+      real(kind=rb), intent(inout) :: zdbtc(:,:), ztdbtc(:,:)
+      real(kind=rb), intent(inout) :: zincflx(:)
+      real(kind=rb), intent(inout) :: zdbtc_nodel(:,:)
+      real(kind=rb), intent(inout) :: ztdbt_nodel(:,:), ztdbtc_nodel(:,:)
+
+      real(kind=rb) :: zdbtmc, zdbtmo, zf, zgw, zreflect
+      real(kind=rb) :: zwf, tauorig, repclc
+!     real(kind=rb) :: zincflux                                   ! inactive
+
+! Arrays from rrtmg_sw_taumoln routines
+
+!      real(kind=rb) :: ztaug(nlayers,16), ztaur(nlayers,16)
+!      real(kind=rb) :: zsflxzen(16)
+      real(kind=rb), intent(inout) :: ztaug(:,:), ztaur(:,:)
+      real(kind=rb), intent(inout) :: zsflxzen(:)
+
+! Arrays from rrtmg_sw_vrtqdr routine
+
+      real(kind=rb), intent(inout) :: zcd(:,:), zcu(:,:)
+      real(kind=rb), intent(inout) :: zfd(:,:), zfu(:,:)
+
+! Inactive arrays
+!     real(kind=rb) :: zbbcd(nlayers+1), zbbcu(nlayers+1)
+!     real(kind=rb) :: zbbfd(nlayers+1), zbbfu(nlayers+1)
+!     real(kind=rb) :: zbbfddir(nlayers+1), zbbcddir(nlayers+1)
+
+! ------------------------------------------------------------------
+
+! Initializations
+
+      ib1 = istart
+      ib2 = iend
+      klev = nlayers
+      iw = 0
+      repclc = 1.e-12_rb
+!      zincflux = 0.0_rb
+
+      do jk=1,klev+1
+         pbbcd(jk)=0._rb
+         pbbcu(jk)=0._rb
+         pbbfd(jk)=0._rb
+         pbbfu(jk)=0._rb
+         pbbcddir(jk)=0._rb
+         pbbfddir(jk)=0._rb
+         puvcd(jk)=0._rb
+         puvfd(jk)=0._rb
+         puvcddir(jk)=0._rb
+         puvfddir(jk)=0._rb
+         pnicd(jk)=0._rb
+         pnifd(jk)=0._rb
+         pnicddir(jk)=0._rb
+         pnifddir(jk)=0._rb
+      enddo
+
+
+! (the optical depths are computed by taumol_sw before this subroutine is called)
+
+! Top of shortwave spectral band loop, jb = 16 -> 29; ibm = 1 -> 14
+
+!$acc loop vector private(jb,ibm,jk,ikl,zclear,zcloud,ze1,tblind,itind,zdbtmc,zdbtmo,tauorig,zf,zwf)
+      do iw = 1, ngptsw
+         jb = ngb(iw)
+         ibm = jb-15
+
+! Apply adjustment for correct Earth/Sun distance and zenith angle to incoming solar flux
+            zincflx(iw) = adjflux(jb) * zsflxzen(iw) * prmu0
+!             zincflux = zincflux + adjflux(jb) * zsflxzen(iw) * prmu0           ! inactive
+
+! Compute layer reflectances and transmittances for direct and diffuse sources, 
+! first clear then cloudy
+
+! zrefc(jk)  direct albedo for clear
+! zrefo(jk)  direct albedo for cloud
+! zrefdc(jk) diffuse albedo for clear
+! zrefdo(jk) diffuse albedo for cloud
+! ztrac(jk)  direct transmittance for clear
+! ztrao(jk)  direct transmittance for cloudy
+! ztradc(jk) diffuse transmittance for clear
+! ztrado(jk) diffuse transmittance for cloudy
+!  
+! zref(jk)   direct reflectance
+! zrefd(jk)  diffuse reflectance
+! ztra(jk)   direct transmittance
+! ztrad(jk)  diffuse transmittance
+!
+! zdbtc(jk)  clear direct beam transmittance
+! zdbto(jk)  cloudy direct beam transmittance
+! zdbt(jk)   layer mean direct beam transmittance
+! ztdbt(jk)  total direct beam transmittance at levels
+
+! Clear-sky    
+!   TOA direct beam    
+            ztdbtc(1,iw)=1.0_rb
+            ztdbtc_nodel(1,iw)=1.0_rb
+!   Surface values
+            zdbtc(klev+1,iw) =0.0_rb
+            ztrac(klev+1,iw) =0.0_rb
+            ztradc(klev+1,iw)=0.0_rb
+            zrefc(klev+1,iw) =palbp(ibm)
+            zrefdc(klev+1,iw)=palbd(ibm)
+            zrupc(klev+1,iw) =palbp(ibm)
+            zrupdc(klev+1,iw)=palbd(ibm)
+           
+! Total sky    
+!   TOA direct beam    
+            ztdbt(1,iw)=1.0_rb
+            ztdbt_nodel(1,iw)=1.0_rb
+!   Surface values
+            zdbt(klev+1,iw) =0.0_rb
+            ztra(klev+1,iw) =0.0_rb
+            ztrad(klev+1,iw)=0.0_rb
+            zref(klev+1,iw) =palbp(ibm)
+            zrefd(klev+1,iw)=palbd(ibm)
+            zrup(klev+1,iw) =palbp(ibm)
+            zrupd(klev+1,iw)=palbd(ibm)
+    
+! Top of layer loop
+            do jk=1,klev
+
+! Note: two-stream calculations proceed from top to bottom; 
+!   RRTMG_SW quantities are given bottom to top and are reversed here
+
+               ikl=klev+1-jk
+
+! Set logical flag to do REFTRA calculation
+!   Do REFTRA for all clear layers
+               lrtchkclr(jk,iw)=.true.
+
+!   Do REFTRA only for cloudy layers in profile, since already done for clear layers
+               lrtchkcld(jk,iw)=.false.
+               lrtchkcld(jk,iw)=(pcldfmc(ikl,iw) > repclc)
+
+! Clear-sky optical parameters - this section inactive     
+!   Original
+!               ztauc(jk) = ztaur(ikl,iw) + ztaug(ikl,iw)
+!               zomcc(jk) = ztaur(ikl,iw) / ztauc(jk)
+!               zgcc(jk) = 0.0001_rb
+!   Total sky optical parameters        
+!               ztauo(jk) = ztaur(ikl,iw) + ztaug(ikl,iw) + ptaucmc(ikl,iw)
+!               zomco(jk) = ptaucmc(ikl,iw) * pomgcmc(ikl,iw) + ztaur(ikl,iw)
+!               zgco (jk) = (ptaucmc(ikl,iw) * pomgcmc(ikl,iw) * pasycmc(ikl,iw) + &
+!                           ztaur(ikl,iw) * 0.0001_rb) / zomco(jk)
+!               zomco(jk) = zomco(jk) / ztauo(jk)
+
+! Clear-sky optical parameters including aerosols
+               ztauc(jk,iw) = ztaur(ikl,iw) + ztaug(ikl,iw) + ptaua(ikl,ibm)
+               zomcc(jk,iw) = ztaur(ikl,iw) * 1.0_rb + ptaua(ikl,ibm) * pomga(ikl,ibm)
+               zgcc(jk,iw) = pasya(ikl,ibm) * pomga(ikl,ibm) * ptaua(ikl,ibm) / zomcc(jk,iw)
+               zomcc(jk,iw) = zomcc(jk,iw) / ztauc(jk,iw)
+
+! Pre-delta-scaling clear and cloudy direct beam transmittance (must use 'orig', unscaled cloud OD)       
+!   \/\/\/ This block of code is only needed for direct beam calculation
+!     
+               zclear = 1.0_rb - pcldfmc(ikl,iw)
+               zcloud = pcldfmc(ikl,iw)
+
+! Clear
+!                zdbtmc = exp(-ztauc(jk) / prmu0)
+
+! Use exponential lookup table for transmittance, or expansion of 
+! exponential for low tau
+               ze1 = ztauc(jk,iw) / prmu0
+               if (ze1 .le. od_lo) then
+                  zdbtmc = 1._rb - ze1 + 0.5_rb * ze1 * ze1
+               else 
+                  tblind = ze1 / (bpade + ze1)
+                  itind = tblint * tblind + 0.5_rb
+                  zdbtmc = exp_tbl(itind)
+               endif
+
+               zdbtc_nodel(jk,iw) = zdbtmc
+               ztdbtc_nodel(jk+1,iw) = zdbtc_nodel(jk,iw) * ztdbtc_nodel(jk,iw)
+
+! Clear + Cloud
+               tauorig = ztauc(jk,iw) + ptaormc(ikl,iw)
+!                zdbtmo = exp(-tauorig / prmu0)
+
+! Use exponential lookup table for transmittance, or expansion of 
+! exponential for low tau
+               ze1 = tauorig / prmu0
+               if (ze1 .le. od_lo) then
+                  zdbtmo = 1._rb - ze1 + 0.5_rb * ze1 * ze1
+               else
+                  tblind = ze1 / (bpade + ze1)
+                  itind = tblint * tblind + 0.5_rb
+                  zdbtmo = exp_tbl(itind)
+               endif
+
+               zdbt_nodel(jk,iw) = zclear*zdbtmc + zcloud*zdbtmo
+               ztdbt_nodel(jk+1,iw) = zdbt_nodel(jk,iw) * ztdbt_nodel(jk,iw)
+!   /\/\/\ Above code only needed for direct beam calculation
+            enddo
+
+! to vectorize the following loop
+            do jk=1, klev
+! Delta scaling - clear   
+               zf = zgcc(jk,iw) * zgcc(jk,iw)
+               zwf = zomcc(jk,iw) * zf
+               ztauc(jk,iw) = (1.0_rb - zwf) * ztauc(jk,iw)
+               zomcc(jk,iw) = (zomcc(jk,iw) - zwf) / (1.0_rb - zwf)
+               zgcc (jk,iw) = (zgcc(jk,iw) - zf) / (1.0_rb - zf)
+            enddo
+
+
+! Total sky optical parameters (cloud properties already delta-scaled)
+!   Use this code if cloud properties are derived in rrtmg_sw_cldprop       
+               if (icpr .ge. 1) then
+            do jk=1,klev
+                  ikl=klev+1-jk
+                  ztauo(jk,iw) = ztauc(jk,iw) + ptaucmc(ikl,iw)
+                  zomco(jk,iw) = ztauc(jk,iw) * zomcc(jk,iw) + ptaucmc(ikl,iw) * pomgcmc(ikl,iw) 
+                  zgco (jk,iw) = (ptaucmc(ikl,iw) * pomgcmc(ikl,iw) * pasycmc(ikl,iw) + &
+                              ztauc(jk,iw) * zomcc(jk,iw) * zgcc(jk,iw)) / zomco(jk,iw)
+                  zomco(jk,iw) = zomco(jk,iw) / ztauo(jk,iw)
+            enddo
+
+! Total sky optical parameters (if cloud properties not delta scaled)
+!   Use this code if cloud properties are not derived in rrtmg_sw_cldprop       
+               elseif (icpr .eq. 0) then
+            do jk=1,klev
+                  ikl=klev+1-jk
+                  ztauo(jk,iw) = ztaur(ikl,iw) + ztaug(ikl,iw) + ptaua(ikl,ibm) + ptaucmc(ikl,iw)
+                  zomco(jk,iw) = ptaua(ikl,ibm) * pomga(ikl,ibm) + ptaucmc(ikl,iw) * pomgcmc(ikl,iw) + &
+                              ztaur(ikl,iw) * 1.0_rb
+                  zgco (jk,iw) = (ptaucmc(ikl,iw) * pomgcmc(ikl,iw) * pasycmc(ikl,iw) + &
+                              ptaua(ikl,ibm)*pomga(ikl,ibm)*pasya(ikl,ibm)) / zomco(jk,iw)
+                  zomco(jk,iw) = zomco(jk,iw) / ztauo(jk,iw)
+
+! Delta scaling - clouds 
+!   Use only if subroutine rrtmg_sw_cldprop is not used to get cloud properties and to apply delta scaling
+                  zf = zgco(jk,iw) * zgco(jk,iw)
+                  zwf = zomco(jk,iw) * zf
+                  ztauo(jk,iw) = (1._rb - zwf) * ztauo(jk,iw)
+                  zomco(jk,iw) = (zomco(jk,iw) - zwf) / (1.0_rb - zwf)
+                  zgco (jk,iw) = (zgco(jk,iw) - zf) / (1.0_rb - zf)
+            enddo
+               endif 
+
+! End of layer loop
+
+! Clear sky reflectivities
+            call reftra_sw (klev, &
+                            lrtchkclr(:,iw), zgcc(:,iw), prmu0, ztauc(:,iw), zomcc(:,iw), &
+                            zrefc(:,iw), zrefdc(:,iw), ztrac(:,iw), ztradc(:,iw))
+
+! Total sky reflectivities      
+            call reftra_sw (klev, &
+                            lrtchkcld(:,iw), zgco(:,iw), prmu0, ztauo(:,iw), zomco(:,iw), &
+                            zrefo(:,iw), zrefdo(:,iw), ztrao(:,iw), ztrado(:,iw))
+
+            do jk=1,klev
+
+! Combine clear and cloudy contributions for total sky
+               ikl = klev+1-jk 
+               zclear = 1.0_rb - pcldfmc(ikl,iw)
+               zcloud = pcldfmc(ikl,iw)
+
+               zref(jk,iw) = zclear*zrefc(jk,iw) + zcloud*zrefo(jk,iw)
+               zrefd(jk,iw)= zclear*zrefdc(jk,iw) + zcloud*zrefdo(jk,iw)
+               ztra(jk,iw) = zclear*ztrac(jk,iw) + zcloud*ztrao(jk,iw)
+               ztrad(jk,iw)= zclear*ztradc(jk,iw) + zcloud*ztrado(jk,iw)
+
+! Direct beam transmittance        
+
+! Clear
+!                zdbtmc = exp(-ztauc(jk) / prmu0)
+
+! Use exponential lookup table for transmittance, or expansion of 
+! exponential for low tau
+               ze1 = ztauc(jk,iw) / prmu0
+               if (ze1 .le. od_lo) then
+                  zdbtmc = 1._rb - ze1 + 0.5_rb * ze1 * ze1
+               else
+                  tblind = ze1 / (bpade + ze1)
+                  itind = tblint * tblind + 0.5_rb
+                  zdbtmc = exp_tbl(itind)
+               endif
+
+               zdbtc(jk,iw) = zdbtmc
+               ztdbtc(jk+1,iw) = zdbtc(jk,iw)*ztdbtc(jk,iw)
+
+! Clear + Cloud
+!                zdbtmo = exp(-ztauo(jk) / prmu0)
+
+! Use exponential lookup table for transmittance, or expansion of 
+! exponential for low tau
+               ze1 = ztauo(jk,iw) / prmu0
+               if (ze1 .le. od_lo) then
+                  zdbtmo = 1._rb - ze1 + 0.5_rb * ze1 * ze1
+               else
+                  tblind = ze1 / (bpade + ze1)
+                  itind = tblint * tblind + 0.5_rb
+                  zdbtmo = exp_tbl(itind)
+               endif
+
+               zdbt(jk,iw) = zclear*zdbtmc + zcloud*zdbtmo
+               ztdbt(jk+1,iw) = zdbt(jk,iw)*ztdbt(jk,iw)
+        
+            enddo           
+                 
+! Vertical quadrature for clear-sky fluxes
+
+            call vrtqdr_sw(klev, iw, &
+                           zrefc(:,iw), zrefdc(:,iw), ztrac(:,iw), ztradc(:,iw), &
+                           zdbtc(:,iw), zrdndc(:,iw), zrupc(:,iw), zrupdc(:,iw), ztdbtc(:,iw), &
+                           zcd, zcu)
+      
+! Vertical quadrature for cloudy fluxes
+
+            call vrtqdr_sw(klev, iw, &
+                           zref(:,iw), zrefd(:,iw), ztra(:,iw), ztrad(:,iw), &
+                           zdbt(:,iw), zrdnd(:,iw), zrup(:,iw), zrupd(:,iw), ztdbt(:,iw), &
+                           zfd, zfu)
+
+      enddo
+
+! Accumulate the spectral fluxes over the g-points, in the same order as in the band and g-point loop, with the
+! levels in parallel:
+!$acc loop vector private(ikl,iw,ibm)
+      do jk=1,klev+1
+         ikl=klev+2-jk
+         do iw = 1, ngptsw
+            ibm = ngb(iw)-15
+            pbbfu(ikl) = pbbfu(ikl) + zincflx(iw)*zfu(jk,iw)
+            pbbfd(ikl) = pbbfd(ikl) + zincflx(iw)*zfd(jk,iw)
+            pbbcu(ikl) = pbbcu(ikl) + zincflx(iw)*zcu(jk,iw)
+            pbbcd(ikl) = pbbcd(ikl) + zincflx(iw)*zcd(jk,iw)
+            pbbfddir(ikl) = pbbfddir(ikl) + zincflx(iw)*ztdbt_nodel(jk,iw)
+            pbbcddir(ikl) = pbbcddir(ikl) + zincflx(iw)*ztdbtc_nodel(jk,iw)
+            if (ibm >= 10 .and. ibm <= 13) then
+               puvcd(ikl) = puvcd(ikl) + zincflx(iw)*zcd(jk,iw)
+               puvfd(ikl) = puvfd(ikl) + zincflx(iw)*zfd(jk,iw)
+               puvcddir(ikl) = puvcddir(ikl) + zincflx(iw)*ztdbtc_nodel(jk,iw)
+               puvfddir(ikl) = puvfddir(ikl) + zincflx(iw)*ztdbt_nodel(jk,iw)
+            else if (ibm == 14 .or. ibm <= 9) then
+               pnicd(ikl) = pnicd(ikl) + zincflx(iw)*zcd(jk,iw)
+               pnifd(ikl) = pnifd(ikl) + zincflx(iw)*zfd(jk,iw)
+               pnicddir(ikl) = pnicddir(ikl) + zincflx(iw)*ztdbtc_nodel(jk,iw)
+               pnifddir(ikl) = pnifddir(ikl) + zincflx(iw)*ztdbt_nodel(jk,iw)
+            endif
+         enddo
+      enddo
+
+      end subroutine spcvmc_sw_gpu
+#endif
+
       end module rrtmg_sw_spcvmc
 
 !     path:      $Source: /cvsroot/NWP/WRFV3/phys/module_ra_rrtmg_sw.F,v $
@@ -9464,7 +10335,6 @@
              swdkdirc,                                      & ! PAJ
              calc_clean_atm_diag                            &
                                                                 )
-      !$acc routine seq
 
 
 ! ------- Description -------
@@ -10598,6 +11468,17 @@ use module_ra_rrtmg_vinterp,only: vinterp_ozn
 use parrrsw, only : nbndsw, ngptsw, naerec
 use rrtmg_sw_init, only: rrtmg_sw_ini
 use rrtmg_sw_rad, only: rrtmg_sw
+#if defined(_OPENACC)
+use parrrsw, only : mxmol, jpband, jpb1, jpb2
+use rrsw_aer, only : rsrtaua, rsrpiza, rsrasya
+use rrsw_con, only : heatfac
+use rrsw_wvn, only : ngb
+use rrtmg_sw_rad, only: inatm_sw
+use rrtmg_sw_cldprmc, only: cldprmc_sw
+use rrtmg_sw_setcoef, only: setcoef_sw
+use rrtmg_sw_taumol, only: taumol_sw
+use rrtmg_sw_spcvmc, only: spcvmc_sw_gpu
+#endif
 use mcica_subcol_gen_sw, only: mcica_subcol_sw
 
 use module_ra_rrtmg_lw, only : inirad, o3data, relcalc, reicalc, retab
@@ -10723,6 +11604,30 @@ CONTAINS
 !    local here:
  real,dimension(1,kts:kte+1,naerec):: ecaer
 
+!--- on the GPU, the columns are processed in chunks of at most 2048 columns (one gang per column):
+ integer:: nchunk,ic0,ic1
+#if defined(_OPENACC)
+!--- on the GPU, the steps of subroutine rrtmg_sw are done in the column loop below so that the vector subroutines
+!    taumol_sw and spcvmc_sw_gpu can be called directly from the column loop. local variables of rrtmg_sw, and work
+!    arrays allocated for a chunk of columns (column index last):
+ integer:: icol,ncw,nsw
+ integer:: iaer,nlayers,istart,iend,icpr,iout,laytrop,layswtch,laylow,inflag,iceflag,liqflag,ib,ia,ig,kk
+ real:: tbound,cossza,zepzen,zdpgcp
+ real,dimension(jpband):: adjflux,solvar
+ real,dimension(nbndsw):: albdir,albdif
+ real,dimension(:,:,:),allocatable:: swr         !(0:nsw,44,ncw) 1-d real work arrays.
+ real,dimension(:,:,:,:),allocatable:: swp       !(1,0:nsw,3,ncw) pmid, cldf, and alpha of the McICA generator.
+ integer,dimension(:,:,:),allocatable:: swi      !(0:nsw,9,ncw) 1-d integer work arrays.
+ real,dimension(:,:,:),allocatable:: swkl        !(mxmol,0:nsw,ncw) molecular amounts.
+ real,dimension(:,:,:,:),allocatable:: swb       !(0:nsw,nbndsw,6,ncw) aerosol optical properties.
+ real,dimension(:,:,:,:),allocatable:: swm       !(ngptsw,0:nsw,9,ncw) McICA cloud properties.
+ real,dimension(:,:,:,:),allocatable:: swz       !(0:nsw,ngptsw,50,ncw) layer x g-point work arrays.
+ logical,dimension(:,:,:,:),allocatable:: swgl   !(0:nsw,ngptsw,2,ncw) layer x g-point logical work arrays.
+ real,dimension(:,:,:),allocatable:: swq         !(ngptsw,2,ncw) incoming flux and solar source function.
+ real,dimension(:,:,:,:,:),allocatable:: swcdf  !(ngptsw,1,0:nsw,2,ncw) CDF and CDF2 of generate_stochastic_clouds_sw.
+ logical,dimension(:,:,:,:),allocatable:: swcl  !(ngptsw,1,0:nsw,ncw) iscloudy of generate_stochastic_clouds_sw.
+#endif
+
 !--- set trace gas volume mixing ratios, 2005 values, IPCC (2007):
 !carbon dioxide (379 ppmv)
  real :: co2
@@ -10773,7 +11678,31 @@ CONTAINS
 !--- initialize option for the calculation of clean air upward and downward fluxes:
  calc_clean_atm_diag = 0
 
-!$acc parallel loop gang vector collapse(2) vector_length(32) &
+#if defined(_OPENACC)
+ nchunk = min(2048,ite-its+1)
+ ncw = nchunk*(jte-jts+1)
+ nsw = kte-kts+4
+ allocate(swr(0:nsw,44,ncw))
+ allocate(swp(1,0:nsw,3,ncw))
+ allocate(swi(0:nsw,9,ncw))
+ allocate(swkl(mxmol,0:nsw,ncw))
+ allocate(swb(0:nsw,nbndsw,6,ncw))
+ allocate(swm(ngptsw,0:nsw,9,ncw))
+ allocate(swz(0:nsw,ngptsw,50,ncw))
+ allocate(swgl(0:nsw,ngptsw,2,ncw))
+ allocate(swq(ngptsw,2,ncw))
+ allocate(swcdf(ngptsw,1,0:nsw,2,ncw))
+ allocate(swcl(ngptsw,1,0:nsw,ncw))
+#else
+ nchunk = ite-its+1
+#endif
+
+ chunk_loop: do ic0 = its,ite,nchunk
+ ic1 = min(ic0+nchunk-1,ite)
+
+!$acc parallel loop gang collapse(2) vector_length(32) &
+!$acc private(icol,iaer,nlayers,istart,iend,icpr,iout,laytrop,layswtch,laylow,inflag,iceflag,liqflag,ib,ia,ig,kk) &
+!$acc private(tbound,cossza,zepzen,zdpgcp,adjflux,solvar,albdir,albdif) &
 !$acc private(tsfc,landfrac,landm,snowh,icefrac,asdir,asdif,aldir,aldif,coszen,pdel,cicewp,cliqwp,csnowp) &
 !$acc private(reliq,reice,resnow,tten1d,cldfra1d,dz1d,p1d,t1d,qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d) &
 !$acc private(o3mmr,play,hlay,tlay,h2ovmr,o3vmr,co2vmr,o2vmr,ch4vmr,n2ovmr,clwpth,ciwpth,cswpth,rel,rei,res) &
@@ -10789,7 +11718,11 @@ CONTAINS
  j_loop: do j = jts,jte
 
 !--- longitude loop:
-    i_loop: do i = its,ite
+    i_loop: do i = ic0,ic1
+
+#if defined(_OPENACC)
+       icol = (j-jts)*nchunk + i-ic0+1
+#endif
 
        !--- calculate the cosine of the solar zenith angle at the current time step to determine if the sun is
        !    above or below the horizon (xt24 is the fractional part of simulation days plus half of radt in 
@@ -10811,11 +11744,13 @@ CONTAINS
 
           !--- INITIALIZE COLUMN SOUNDING (the call to the short wave radiation code is done one column
           !     at a time):
+          !$acc loop seq
           do k = kts, kte+1
              pw1d(k) = p8w(i,k,j) / 100.
              tw1d(k) = t8w(i,k,j)
           enddo
 
+          !$acc loop seq
           do k = kts, kte
              p1d(k)      = p3d(i,k,j) / 100.
              dz1d(k)     = dz8w(i,k,j)
@@ -10833,6 +11768,7 @@ CONTAINS
 
           !--- initialize the local arrays containing the different cloud water and ice condenstates:
           if(icloud .gt. 0) then
+             !$acc loop seq
              do k = kts,kte
                 if(present(qc3d)) qc1d(k) = amax1(qc3d(i,k,j),0.)
                 if(present(qr3d)) qr1d(k) = amax1(qr3d(i,k,j),0.)
@@ -10844,6 +11780,7 @@ CONTAINS
           endif
 
           !--- initialize the local radiative heating rate:
+          !$acc loop seq
           do k = kts, kte
              tten1d(k) = 0.
           enddo
@@ -10853,7 +11790,9 @@ CONTAINS
 
           !--- initialize local arrays called in the calculation of the cloud optical properties and radiative
           !    fluxes:
+          !$acc loop seq
           do n = 1, ncol
+             !$acc loop seq
              do k = kts, kte
                 reliq(ncol,k)  = 10.
                 reice(ncol,k)  = 10.
@@ -10863,6 +11802,7 @@ CONTAINS
                 csnowp(ncol,k) = 0.
              enddo
 
+             !$acc loop seq
              do k = 1, nlay
                 clwpth(n,k)    = 0.
                 ciwpth(n,k)    = 0.
@@ -10892,6 +11832,7 @@ CONTAINS
                 cswpmcl(1:ngptsw,n,k) = 0.
                 taucmcl(1:ngptsw,n,k) = 0.
              enddo
+             !$acc loop seq
              do k = 1, nlay + 1
                 sibvisdir(ncol,k) = 0.
                 sibvisdif(ncol,k) = 0.                
@@ -10910,8 +11851,11 @@ CONTAINS
           enddo
 
           !--- initialization of aerosol optical properties:
+          !$acc loop seq
           do n = 1, ncol
+             !$acc loop seq
              do k = 1, nlay
+                !$acc loop seq
                 do na = 1, naerec
                    ecaer(n,k,na)   = 0.
                 enddo
@@ -10923,6 +11867,7 @@ CONTAINS
           plev(ncol,1) = pw1d(1)
           tlev(ncol,1) = tw1d(1)
           tsfc(ncol)   = tsk(i,j)
+          !$acc loop seq
           do k = kts, kte
              plev(ncol,k+1)   = pw1d(k+1)
              tlev(ncol,k+1)   = tw1d(k+1)
@@ -10949,6 +11894,7 @@ CONTAINS
           !    icld=5 (exponential-random) overlap. fill in height array above model top using dz1d from top
           !    layer:
           dzsum = 0.
+          !$acc loop seq
           do k = kts, kte
              hlay(ncol,k) = dzsum + 0.5*dz1d(k)
              dzsum = dzsum + dz1d(k) 
@@ -10958,14 +11904,17 @@ CONTAINS
           !--- initialize the ozone volume mixing ratio:
           call inirad(o3mmr,plev,kts,kte)
           if(o3input .eq. 2) then
+             !$acc loop seq
              do k = 1, noznlevels
                 o3clim1d(k) = o3clim(i,k,j)
              enddo
              call vinterp_ozn(1,ncol,ncol,kte+1,play,pin,noznlevels,o3clim1d,o3mmr)
+             !$acc loop seq
              do k = kts,kte+1
                 o3vmr(ncol,k) = o3mmr(k)
              enddo
           else
+             !$acc loop seq
              do k = kts,kte+1
                 o3vmr(ncol,k) = o3mmr(k)*amdo
              enddo
@@ -10991,12 +11940,15 @@ CONTAINS
           !--- CALCULATE CLOUD OPTICAL PROPERTIES:
           if(inflgsw .gt. 0) then 
 
+             !$acc loop seq
              do k = kts, kte
                 cldfrac(ncol,k) = cldfra1d(k)
              enddo
 
              !--- zero out cloud optical properties here (not used when passing physical properties to rrtmg_sw):
+             !$acc loop seq
              do k = kts, kte
+                !$acc loop seq
                 do nb = 1, nbndsw
                    taucld(nb,ncol,k) = 0.0
                    ssacld(nb,ncol,k) = 1.0
@@ -11013,6 +11965,7 @@ CONTAINS
                 !--- fill the effective radius for cloud water with that calculated in the Thompson cloud
                 !    microphysics parameterization:
                 inflgsw = 3
+                !$acc loop seq
                 do k = kts, kte
                    reliq(ncol,k) = max(2.5,re_cloud(i,k,j)*1.e6)
                    if(reliq(ncol,k).le.2.5 .and. cldfrac(ncol,k).gt.0. .and. &
@@ -11042,6 +11995,7 @@ CONTAINS
                 !    microphysics parameterization:
                 inflgsw  = 4
                 iceflgsw = 4
+                !$acc loop seq
                 do k = kts, kte
                    reice(ncol,k) = max(5.,re_ice(i,k,j)*1.e6)
                    if(reice(ncol,k).le.5. .and. cldfrac(ncol,k).gt.0.) then
@@ -11062,6 +12016,7 @@ CONTAINS
                 call reicalc(ncol,pcols,pver,tlay,reice)
 
                 if(iceflgsw .eq. 3) then
+                   !$acc loop seq
                    do k = kts, kte
                       reice(ncol,k) = reice(ncol,k) * 1.0315
                       reice(ncol,k) = min(140.0,reice(ncol,k))
@@ -11074,16 +12029,19 @@ CONTAINS
                 !    microphysics parameterization:
                 inflgsw  = 5
                 iceflgsw = 5
+                !$acc loop seq
                 do k = kts, kte
                    resnow(ncol,k) = max(10.,re_snow(i,k,j)*1.e6)
                 enddo
              else
+                !$acc loop seq
                 do k = kts, kte
                    resnow(ncol,k) = 10.
                 enddo
              endif
 
              !--- calculate the cloud liquid water path in units of g/m2 below the model top:
+             !$acc loop seq
              do k = kts, kte
                 gliqwp = qc1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0              !grid box liquid water path.
                 cliqwp(ncol,k) = gliqwp / max(0.01,cldfrac(ncol,k))                   !in-cloud liquid water path.
@@ -11091,11 +12049,13 @@ CONTAINS
 
              !--- calculate the cloud ice path in units of g/m2 below the model top:
              if(iceflgsw .eq. 3)then
+                !$acc loop seq
                 do k = kts, kte
                    gicewp = (qi1d(k)+qs1d(k)) * pdel(ncol,k)*100.0 / gravmks * 1000.0 !grid box ice water path.
                    cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
                 enddo
              elseif(iceflgsw .ge. 4) then
+                !$acc loop seq
                 do k = kts, kte
                    gicewp = qi1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0           !grid box ice water path.
                    cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
@@ -11104,6 +12064,7 @@ CONTAINS
 
              !--- calculate the snow path in units of g/m2 below the model top:
              if(iceflgsw.eq.5)then
+                !$acc loop seq
                 do k = kts, kte
                    snow_mass_factor = 1.0
                    if(resnow(ncol,k) .gt. 130.)then
@@ -11117,6 +12078,7 @@ CONTAINS
 
              !--- set the cloud physical property between the model top and the top of the atmosphere.
              !    do not allow clouds between the model top and the top of the atmosphere: 
+             !$acc loop seq
              do k = kts, kte
                 clwpth(ncol,k) = cliqwp(ncol,k)
                 ciwpth(ncol,k) = cicewp(ncol,k)
@@ -11133,6 +12095,7 @@ CONTAINS
              rei(ncol,kte+1)     = 10.
              res(ncol,kte+1)     = 10.
              cldfrac(ncol,kte+1) = 0.
+             !$acc loop seq
              do nb = 1, nbndsw
                 taucld(nb,ncol,kte+1) = 0.
                 ssacld(nb,ncol,kte+1) = 1.
@@ -11152,11 +12115,22 @@ CONTAINS
                       cldfrac , ciwpth  , clwpth  , cswpth  , rei         , rel     , res     , &
                       taucld  , ssacld  , asmcld  , fsfcld  , hlay        , idcor   , julday  , &
                       lat     , cldfmcl , ciwpmcl , clwpmcl , cswpmcl     , reicmcl , relqmcl , &
+#if defined(_OPENACC)
+                      resnmcl , taucmcl , ssacmcl , asmcmcl , fsfcmcl , &
+                      pmid=swp(:,1:,1,icol), decorr_len=swr(0:0,42,icol), cldf=swp(:,1:,2,icol), &
+                      Zo_inv=swr(0:0,43,icol), alpha=swp(:,1:,3,icol), seed1=swi(0:0,6,icol), &
+                      seed2=swi(0:0,7,icol), seed3=swi(0:0,8,icol), seed4=swi(0:0,9,icol), &
+                      rand_num=swr(0:0,44,icol), CDF=swcdf(:,:,1:,1,icol), CDF2=swcdf(:,:,1:,2,icol), &
+                      isCloudy=swcl(:,:,1:,icol))
+#else
                       resnmcl , taucmcl , ssacmcl , asmcmcl , fsfcmcl)
+#endif
 
           !--- initialization of aerosol optical properties:
           if(present(tauaer3d) .and. present(ssaaer3d) .and. present(asyaer3d)) then
+             !$acc loop seq
              do nb = 1, nbndsw
+                !$acc loop seq
                 do k = kts, kte
                    tauaer(ncol,k,nb) = tauaer3d(i,k,j,nb)
                    ssaaer(ncol,k,nb) = ssaaer3d(i,k,j,nb)
@@ -11168,7 +12142,9 @@ CONTAINS
                 asmaer(ncol,k,nb) = 0.
              enddo
           else
+             !$acc loop seq
              do nb = 1, nbndsw
+                !$acc loop seq
                 do k = kts, kte+1
                    tauaer(ncol,k,nb) = 0.
                    ssaaer(ncol,k,nb) = 1.
@@ -11177,7 +12153,9 @@ CONTAINS
              enddo
           endif
 
+          !$acc loop seq
           do na = 1, naerec
+             !$acc loop seq
              do k = kts, kte+1
                 ecaer(ncol,k,na) = 0.
              enddo
@@ -11186,6 +12164,194 @@ CONTAINS
 
 
           !--- CALL TO THE RRTMG SHORT WAVE RADIATION MODEL:
+#if defined(_OPENACC)
+          !--- on the GPU, the steps of rrtmg_sw for this column (iplon = 1), with taumol_sw and spcvmc_sw_gpu (vector
+          !    subroutines) called directly from the column loop:
+          iout = 0
+          zepzen = 1.e-10
+          istart = jpb1
+          iend = jpb2
+          icpr = 0
+          if ( aer_opt.eq.0 .or. aer_opt.eq.2 .or. aer_opt.eq.3) then
+             iaer = 10
+          else if ( aer_opt .eq. 1 ) then
+             iaer = 6
+          endif
+          call inatm_sw( &
+               1, nlay, icld, iaer, play, plev, tlay, tlev, tsfc, h2ovmr, o3vmr, co2vmr, ch4vmr, n2ovmr, o2vmr, &
+               adjes, dyofyr, scon, inflgsw, iceflgsw, liqflgsw, cldfmcl, taucmcl, ssacmcl, asmcmcl, fsfcmcl, &
+               ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, tauaer, ssaaer, asmaer, nlayers, &
+               swr(1:,1,icol), swr(:,3,icol), swr(1:,5,icol), swr(1:,2,icol), swr(:,4,icol), tbound, &
+               swr(1:,6,icol), swkl(:,1:,icol), adjflux, solvar, inflag, iceflag, liqflag, swm(:,1:,1,icol), &
+               swm(:,1:,5,icol), swm(:,1:,7,icol), swm(:,1:,8,icol), swm(:,1:,9,icol), swm(:,1:,2,icol), &
+               swm(:,1:,3,icol), swm(:,1:,4,icol), swr(1:,24,icol), swr(1:,23,icol), swr(1:,25,icol), &
+               swb(1:,:,1,icol), swb(1:,:,2,icol), swb(1:,:,3,icol))
+          call cldprmc_sw( &
+               nlayers, inflag, iceflag, liqflag, swm(:,1:,1,icol), swm(:,1:,2,icol), swm(:,1:,3,icol), &
+               swm(:,1:,4,icol), swr(1:,24,icol), swr(1:,23,icol), swr(1:,25,icol), swm(:,1:,6,icol), &
+               swm(:,1:,5,icol), swm(:,1:,7,icol), swm(:,1:,8,icol), swm(:,1:,9,icol))
+          icpr = 1
+          call setcoef_sw( &
+               nlayers, swr(1:,1,icol), swr(1:,2,icol), swr(:,3,icol), swr(:,4,icol), tbound, swr(1:,6,icol), &
+               swkl(:,1:,icol), laytrop, layswtch, laylow, swi(1:,1,icol), swi(1:,2,icol), swi(1:,3,icol), &
+               swr(1:,14,icol), swr(1:,11,icol), swr(1:,8,icol), swr(1:,7,icol), swr(1:,13,icol), &
+               swr(1:,10,icol), swr(1:,12,icol), swr(1:,9,icol), swr(1:,19,icol), swr(1:,20,icol), &
+               swr(1:,21,icol), swr(1:,22,icol), swr(1:,15,icol), swr(1:,16,icol), swi(1:,4,icol), &
+               swr(1:,17,icol), swr(1:,18,icol), swi(1:,5,icol))
+          cossza = coszen(1)
+          if (cossza .le. zepzen) cossza = zepzen
+          !$acc loop seq
+          do ib=1,9
+             albdir(ib) = aldir(1)
+             albdif(ib) = aldif(1)
+          enddo
+          albdir(nbndsw) = aldir(1)
+          albdif(nbndsw) = aldif(1)
+          !$acc loop seq
+          do ib=10,13
+             albdir(ib) = asdir(1)
+             albdif(ib) = asdif(1)
+          enddo
+          if (icld.eq.0) then
+             !$acc loop seq
+             do ig=1,ngptsw
+                !$acc loop seq
+                do kk=1,nsw
+                   swz(kk,ig,1,icol) = 0.
+                   swz(kk,ig,2,icol) = 0.
+                   swz(kk,ig,3,icol) = 0.
+                   swz(kk,ig,4,icol) = 0.
+                   swz(kk,ig,5,icol) = 1.
+                enddo
+             enddo
+          elseif (icld.ge.1) then
+             !$acc loop seq
+             do kk=1,nlayers
+                !$acc loop seq
+                do ig=1,ngptsw
+                   swz(kk,ig,1,icol) = swm(ig,kk,1,icol)
+                   swz(kk,ig,2,icol) = swm(ig,kk,5,icol)
+                   swz(kk,ig,3,icol) = swm(ig,kk,6,icol)
+                   swz(kk,ig,4,icol) = swm(ig,kk,8,icol)
+                   swz(kk,ig,5,icol) = swm(ig,kk,7,icol)
+                enddo
+             enddo
+          endif
+          if (iaer.eq.0) then
+             !$acc loop seq
+             do ib=1,nbndsw
+                !$acc loop seq
+                do kk=1,nsw
+                   swb(kk,ib,4,icol) = 0.
+                   swb(kk,ib,5,icol) = 0.
+                   swb(kk,ib,6,icol) = 1.
+                enddo
+             enddo
+          elseif (iaer.eq.6) then
+             !$acc loop seq
+             do ib = 1, nbndsw
+                !$acc loop seq
+                do kk = 1, nlayers
+                   swb(kk,ib,4,icol) = 0.
+                   swb(kk,ib,5,icol) = 0.
+                   swb(kk,ib,6,icol) = 0.
+                   !$acc loop seq
+                   do ia = 1, naerec
+                      swb(kk,ib,4,icol) = swb(kk,ib,4,icol) + rsrtaua(ib,ia) * ecaer(1,kk,ia)
+                      swb(kk,ib,6,icol) = swb(kk,ib,6,icol) + rsrtaua(ib,ia) * ecaer(1,kk,ia) * &
+                                           rsrpiza(ib,ia)
+                      swb(kk,ib,5,icol) = swb(kk,ib,5,icol) + rsrtaua(ib,ia) * ecaer(1,kk,ia) * &
+                                           rsrpiza(ib,ia) * rsrasya(ib,ia)
+                   enddo
+                   if (swb(kk,ib,6,icol) /= 0.) then
+                      swb(kk,ib,5,icol) = swb(kk,ib,5,icol) / swb(kk,ib,6,icol)
+                   endif
+                   if (swb(kk,ib,4,icol) /= 0.) then
+                      swb(kk,ib,6,icol) = swb(kk,ib,6,icol) / swb(kk,ib,4,icol)
+                   endif
+                enddo
+             enddo
+          elseif (iaer.eq.10) then
+             !$acc loop seq
+             do ib = 1 ,nbndsw
+                !$acc loop seq
+                do kk = 1 ,nlayers
+                   swb(kk,ib,4,icol) = swb(kk,ib,1,icol)
+                   swb(kk,ib,5,icol) = swb(kk,ib,3,icol)
+                   swb(kk,ib,6,icol) = swb(kk,ib,2,icol)
+                enddo
+             enddo
+          endif
+          call taumol_sw( &
+               nlayers, swr(1:,7,icol), swr(1:,8,icol), swr(1:,11,icol), swr(1:,12,icol), swr(1:,9,icol), &
+               swr(1:,13,icol), laytrop, swi(1:,1,icol), swi(1:,2,icol), swi(1:,3,icol), swr(1:,19,icol), &
+               swr(1:,20,icol), swr(1:,21,icol), swr(1:,22,icol), swr(1:,15,icol), swr(1:,16,icol), &
+               swi(1:,4,icol), swr(1:,17,icol), swr(1:,18,icol), swi(1:,5,icol), swq(:,2,icol), swz(1:,:,6,icol), &
+               swz(1:,:,7,icol))
+          call spcvmc_sw_gpu( &
+               nlayers=nlayers, istart=istart, iend=iend, icpr=icpr, iout=iout, pavel=swr(1:,1,icol), &
+               tavel=swr(1:,2,icol), pz=swr(:,3,icol), tz=swr(:,4,icol), tbound=tbound, palbd=albdif, &
+               palbp=albdir, pcldfmc=swz(1:,:,1,icol), ptaucmc=swz(1:,:,2,icol), pasycmc=swz(1:,:,4,icol), &
+               pomgcmc=swz(1:,:,5,icol), ptaormc=swz(1:,:,3,icol), ptaua=swb(1:,:,4,icol), &
+               pasya=swb(1:,:,5,icol), pomga=swb(1:,:,6,icol), prmu0=cossza, coldry=swr(1:,6,icol), &
+               wkl=swkl(:,1:,icol), adjflux=adjflux, laytrop=laytrop, layswtch=layswtch, laylow=laylow, &
+               jp=swi(1:,1,icol), jt=swi(1:,2,icol), jt1=swi(1:,3,icol), co2mult=swr(1:,14,icol), &
+               colch4=swr(1:,11,icol), colco2=swr(1:,8,icol), colh2o=swr(1:,7,icol), colmol=swr(1:,13,icol), &
+               coln2o=swr(1:,10,icol), colo2=swr(1:,12,icol), colo3=swr(1:,9,icol), fac00=swr(1:,19,icol), &
+               fac01=swr(1:,20,icol), fac10=swr(1:,21,icol), fac11=swr(1:,22,icol), selffac=swr(1:,15,icol), &
+               selffrac=swr(1:,16,icol), indself=swi(1:,4,icol), forfac=swr(1:,17,icol), forfrac=swr(1:,18,icol), &
+               indfor=swi(1:,5,icol), pbbfd=swr(1:,27,icol), pbbfu=swr(1:,26,icol), pbbcd=swr(1:,29,icol), &
+               pbbcu=swr(1:,28,icol), puvfd=swr(1:,32,icol), puvcd=swr(1:,33,icol), pnifd=swr(1:,36,icol), &
+               pnicd=swr(1:,37,icol), pbbfddir=swr(1:,30,icol), pbbcddir=swr(1:,31,icol), &
+               puvfddir=swr(1:,34,icol), puvcddir=swr(1:,35,icol), pnifddir=swr(1:,38,icol), &
+               pnicddir=swr(1:,39,icol), lrtchkclr=swgl(1:,:,1,icol), lrtchkcld=swgl(1:,:,2,icol), &
+               zdbt=swz(1:,:,12,icol), zdbt_nodel=swz(1:,:,13,icol), zgc=swz(1:,:,14,icol), &
+               zgcc=swz(1:,:,15,icol), zgco=swz(1:,:,16,icol), zomc=swz(1:,:,17,icol), zomcc=swz(1:,:,18,icol), &
+               zomco=swz(1:,:,19,icol), zrdnd=swz(1:,:,20,icol), zrdndc=swz(1:,:,21,icol), &
+               zref=swz(1:,:,22,icol), zrefc=swz(1:,:,23,icol), zrefo=swz(1:,:,24,icol), zrefd=swz(1:,:,25,icol), &
+               zrefdc=swz(1:,:,26,icol), zrefdo=swz(1:,:,27,icol), zrup=swz(1:,:,28,icol), &
+               zrupd=swz(1:,:,29,icol), zrupc=swz(1:,:,30,icol), zrupdc=swz(1:,:,31,icol), zs1=swz(1:,:,32,icol), &
+               ztauc=swz(1:,:,33,icol), ztauo=swz(1:,:,34,icol), ztdn=swz(1:,:,35,icol), ztdnd=swz(1:,:,36,icol), &
+               ztdbt=swz(1:,:,37,icol), ztoc=swz(1:,:,38,icol), ztor=swz(1:,:,39,icol), ztra=swz(1:,:,40,icol), &
+               ztrac=swz(1:,:,41,icol), ztrao=swz(1:,:,42,icol), ztrad=swz(1:,:,43,icol), &
+               ztradc=swz(1:,:,44,icol), ztrado=swz(1:,:,45,icol), zdbtc=swz(1:,:,46,icol), &
+               ztdbtc=swz(1:,:,47,icol), zdbtc_nodel=swz(1:,:,48,icol), ztdbt_nodel=swz(1:,:,49,icol), &
+               ztdbtc_nodel=swz(1:,:,50,icol), zincflx=swq(:,1,icol), ztaug=swz(1:,:,6,icol), &
+               ztaur=swz(1:,:,7,icol), zsflxzen=swq(:,2,icol), zcd=swz(1:,:,8,icol), zcu=swz(1:,:,9,icol), &
+               zfd=swz(1:,:,10,icol), zfu=swz(1:,:,11,icol))
+          !$acc loop seq
+          do kk = 1, nlayers+1
+             swuflxc(1,kk) = swr(kk,28,icol)
+             swdflxc(1,kk) = swr(kk,29,icol)
+             swuflx(1,kk) = swr(kk,26,icol)
+             swdflx(1,kk) = swr(kk,27,icol)
+             swdkdir(1,kk) = swr(kk,30,icol)
+             swdkdif(1,kk) = swdflx(1,kk) - swr(kk,30,icol)
+             swdkdirc(1,kk) = swr(kk,31,icol)
+             sibvisdir(1,kk) = swr(kk,34,icol)
+             sibvisdif(1,kk) = swr(kk,32,icol) - swr(kk,34,icol)
+             sibnirdir(1,kk) = swr(kk,38,icol)
+             sibnirdif(1,kk) = swr(kk,36,icol) - swr(kk,38,icol)
+          enddo
+          !$acc loop seq
+          do kk = 1, nlayers+1
+             swr(kk,41,icol) = swdflxc(1,kk) - swuflxc(1,kk)
+             swr(kk,40,icol) = swdflx(1,kk) - swuflx(1,kk)
+          enddo
+          !$acc loop seq
+          do kk = 1, nlayers
+             zdpgcp = heatfac / swr(kk,5,icol)
+             swhrc(1,kk) = (swr(kk+1,41,icol) - swr(kk,41,icol)) * zdpgcp
+             swhr(1,kk) = (swr(kk+1,40,icol) - swr(kk,40,icol)) * zdpgcp
+          enddo
+          swhrc(1,nlayers) = 0.
+          swhr(1,nlayers) = 0.
+          !$acc loop seq
+          do kk = 1, nlayers+1
+             swuflxcln(1,kk) = 0.0
+             swdflxcln(1,kk) = 0.0
+          enddo
+#else
           call rrtmg_sw &
                      (ncol      , nlay      , icld      , play      , plev      , tlay      , &
                       tlev      , tsfc      , h2ovmr    , o3vmr     , co2vmr    , ch4vmr    , &
@@ -11197,6 +12363,7 @@ CONTAINS
                       swhr      , swuflxc   , swdflxc   , swhrc     , swuflxcln , swdflxcln , &
                       aer_opt   , sibvisdir , sibvisdif , sibnirdir , sibnirdif , swdkdir   , &
                       swdkdif   , swdkdirc  , calc_clean_atm_diag)
+#endif
 
           !--- OUTPUTS:
           gsw(i,j)  = swdflx(1,1) - swuflx(1,1)
@@ -11222,6 +12389,7 @@ CONTAINS
           endif
 
           if(present (swupflx)) then
+             !$acc loop seq
              do k = kts, kte+2
                 swupflx(i,k,j)  = swuflx(1,k)
                 swupflxc(i,k,j) = swuflxc(1,k)
@@ -11231,6 +12399,7 @@ CONTAINS
           endif
 
           !--- output heating rate tendency; convert heating rate from K/d to K/s:
+          !$acc loop seq
           do k = kts, kte 
              tten1d(k) = swhr(ncol,k)/86400.
              rthratensw(i,k,j) = tten1d(k)/pi3d(i,k,j)
@@ -11256,6 +12425,11 @@ CONTAINS
     end do i_loop !end longitude loop.
 
  end do j_loop !end latitude loop.                                           
+
+ end do chunk_loop
+#if defined(_OPENACC)
+ deallocate(swr,swp,swi,swkl,swb,swm,swz,swgl,swq,swcdf,swcl)
+#endif
 
  end subroutine rrtmg_swrad
 
