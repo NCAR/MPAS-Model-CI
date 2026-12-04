@@ -209,7 +209,19 @@ contains
 
     NSOIL  = NUM_SOIL_LAYERS
 
+#if defined(_OPENACC)
+    !GPU builds: the soil-layer work arrays of sflx_seaice have the fixed size NSOIL_GPU.
+    IF ( NSOIL /= NSOIL_GPU ) THEN
+       FATAL_ERROR("module_sf_noah_seaice_drv: GPU builds need num_soil_layers = NSOIL_GPU")
+    ENDIF
+#endif
+
     SEAICE_JLOOP : do J = JTS, JTE
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(STC,NS,SITHICK,SFCTMP,T1,SNOALB,ALBEDOK,ALBBRD,ALBEDOSI,ZLVL,EMISSI,LWDN,  &
+!$acc     SNEQV,SNOWH,SNCOVR,SOLNET,SFCPRS,PSFC,Q2,APES,APELM,TH2,Q2SAT,DQSDT2,SNOWONSI,SFCTSNO,E2SAT, &
+!$acc     Q2SATI,PRCP,FFROZP,TBOT,Z0BRD,CH,RIBB,Z0,ETA,SHEAT,ETA_KINEMATIC,FDOWN,ESNOW,DEW,ETP,SSOIL,  &
+!$acc     FLX1,FLX2,FLX3,SNOMLT,RUNOFF1,Q1)
        SEAICE_ILOOP : do I = ITS, ITE
 
           ! Skip the points that are not sea-ice points.
@@ -225,8 +237,10 @@ contains
 
           SELECT CASE ( SEAICE_THICKNESS_OPT )
           CASE DEFAULT
+#if !defined(_OPENACC)
               WRITE(message,'("Namelist value for SEAICE_THICKNESS_OPT not recognized: ",I6)') SEAICE_THICKNESS_OPT
               FATAL_ERROR(message)
+#endif
           CASE (0)
               ! Use uniform sea-ice thickness.
               SITHICK = SEAICE_THICKNESS_DEFAULT
@@ -234,10 +248,12 @@ contains
               ! Use the sea-ice as read in from the input files.
               ! Limit the to between 0.10 and 10.0 m.
               IF ( ICEDEPTH(I,J) < -1.E6 ) THEN
+#if !defined(_OPENACC)
                   WRITE_MESSAGE("Field ICEDEPTH not found in input files.")
                   WRITE_MESSAGE(".... Namelist SEAICE_THICKNESS_OPT=1 requires ICEDEPTH field.")
                   WRITE_MESSAGE(".... Try namelist option SEAICE_THICKNESS_OPT=0.")
                   FATAL_ERROR("SEAICE_THICKNESS_OPT")
+#endif
               ENDIF
               SITHICK = MIN ( MAX ( 0.10 , ICEDEPTH(I,J) ) , 10.0 )
               ICEDEPTH(I,J) = SITHICK
@@ -247,7 +263,9 @@ contains
           T1     = TSK(I,J)
           IF ( SEAICE_ALBEDO_OPT == 2 ) THEN
               IF ( ALBSI(I,J) < -1.E6 ) THEN
+#if !defined(_OPENACC)
                   FATAL_ERROR("Field ALBSI not found in input.  Field ALBSI is required if SEAICE_ALBEDO_OPT=2")
+#endif
               ENDIF
               SNOALB = ALBSI(I,J)
               ALBEDO(I,J) = ALBSI(I,J)
@@ -293,8 +311,10 @@ contains
           SELECT CASE ( SEAICE_SNOWDEPTH_OPT )
           CASE DEFAULT
               
+#if !defined(_OPENACC)
               WRITE(message,'("Namelist value for SEAICE_SNOWDEPTH_OPT not recognized: ",I6)') SEAICE_SNOWDEPTH_OPT
               FATAL_ERROR(message)
+#endif
 
           CASE ( 0 )
 
@@ -512,6 +532,7 @@ contains
 #endif
 
        enddo SEAICE_ILOOP
+!$acc end parallel
     enddo SEAICE_JLOOP
 
   end subroutine seaice_noah

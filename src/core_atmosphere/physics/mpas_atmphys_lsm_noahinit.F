@@ -593,6 +593,15 @@
 !call mpas_log_write('       end subroutine soil_veg_gen_parm:')
  call mpas_log_write('    end read GENPARM.TBL')
 
+!copy the Noah lookup tables (module_sf_noahlsm, declare create) to the GPU once:
+!$acc update device(LUCATS,BARE,NATURAL,LCZ_1,LCZ_2,LCZ_3,LCZ_4,LCZ_5,LCZ_6,LCZ_7,LCZ_8,LCZ_9,LCZ_10,LCZ_11, &
+!$acc               LUTYPE,NROTBL,SNUPTBL,RSTBL,RGLTBL,HSTBL,SHDTBL,MAXALB,EMISSMINTBL,EMISSMAXTBL,          &
+!$acc               LAIMINTBL,LAIMAXTBL,Z0MINTBL,Z0MAXTBL,ALBEDOMINTBL,ALBEDOMAXTBL,ZTOPVTBL,ZBOTVTBL,        &
+!$acc               TOPT_DATA,CMCMAX_DATA,CFACTR_DATA,RSMAX_DATA,SLCATS,SLTYPE,BB,DRYSMC,F11,MAXSMC,REFSMC,  &
+!$acc               SATPSI,SATDK,SATDW,WLTSMC,QTZ,SLPCATS,SLOPE_DATA,SBETA_DATA,FXEXP_DATA,CSOIL_DATA,       &
+!$acc               SALP_DATA,REFDK_DATA,REFKDT_DATA,FRZK_DATA,ZBOT_DATA,SMLOW_DATA,SMHIGH_DATA,CZIL_DATA,   &
+!$acc               LVCOEF_DATA)
+
  end subroutine soil_veg_gen_parm
 
 !=================================================================================================================

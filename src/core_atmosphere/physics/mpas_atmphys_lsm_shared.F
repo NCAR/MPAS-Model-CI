@@ -37,6 +37,8 @@
 
 !initialize the local sea-surface temperature and local sea-ice temperature to the local surface
 !temperature:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     tsk_sea(i,j) = tsk(i,j)
@@ -53,6 +55,7 @@
     endif
  enddo
  enddo
+!$acc end parallel
 
  end subroutine correct_tsk_over_seaice
 

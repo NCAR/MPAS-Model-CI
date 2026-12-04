@@ -15,6 +15,9 @@ MODULE module_sf_noahdrv
       &                         SMLOW_DATA, SMHIGH_DATA, LVCOEF_DATA, NSLOPE, &
       &                         FRH2O,ZTOPVTBL,ZBOTVTBL, &
       &                         LCZ_1,LCZ_2,LCZ_3,LCZ_4,LCZ_5,LCZ_6,LCZ_7,LCZ_8,LCZ_9,LCZ_10,LCZ_11
+#if defined(_OPENACC)
+  USE module_sf_noahlsm,  only: NSOIL_GPU
+#endif
   USE module_sf_urban,    only: urban, oasis, IRI_SCHEME
   USE module_sf_noahlsm_glacial_only, only: sflx_glacial
   USE module_sf_bep,      only: bep
@@ -690,6 +693,7 @@ CONTAINS
    REAL :: CMR_URB, CHR_URB, CMC_URB, CHC_URB, CMGR_URB, CHGR_URB
    REAL :: frc_urb,lb_urb
    REAL :: check 
+!$acc declare create(HFX_RURAL,LH_RURAL,GRDFLX_RURAL,QFX_RURAL,ALB_RURAL,EMISS_RURAL,TSK_RURAL,SLDPTH)
 ! ----------------------------------------------------------------------
 ! DECLARATIONS END - urban
 ! ----------------------------------------------------------------------
@@ -737,13 +741,29 @@ CONTAINS
 
       NSOIL=num_soil_layers
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
      DO NS=1,NSOIL
      SLDPTH(NS)=DZS(NS)
      ENDDO
+!$acc end parallel
+
+#if defined(_OPENACC)
+!GPU builds: the soil-layer work arrays of the column routines have a fixed size, and the urban physics is not
+!compiled in the column loop below.
+     IF (NSOIL /= NSOIL_GPU) THEN
+        FATAL_ERROR('module_sf_noahdrv: GPU builds need num_soil_layers = NSOIL_GPU')
+     ENDIF
+     IF (SF_URBAN_PHYSICS /= 0) THEN
+        FATAL_ERROR('module_sf_noahdrv: urban physics is not available in GPU builds')
+     ENDIF
+#endif
 
      JLOOP : DO J=jts,jte
 
       IF(ITIMESTEP.EQ.1)THEN
+!$acc parallel vector_length(32)
+!$acc loop gang vector private(NS)
         DO 50 I=its,ite
 !*** initialize soil conditions for IHOP 31 May case
 !         IF((XLAND(I,J)-1.5) < 0.)THEN
@@ -782,9 +802,19 @@ CONTAINS
           ENDIF
 !
    50   CONTINUE
+!$acc end parallel
       ENDIF                                                               ! end of initialization over ocean
 
 !-----------------------------------------------------------------------
+!$acc parallel vector_length(32) firstprivate(XQNORM,XSDA_HFX,XSDA_QFX,IRRIGATION_CHANNEL)
+!$acc loop gang vector private(SMC,STC,SWC,ET,SMAV,NS,                                          &
+!$acc     ALBBRD,ALBEDOK,AOASIS,APELM,APES,CHK,CMC,DQSDT2,DSOIL,DZQ,E2SAT,EMBRD,EMISSI,FBUR,     &
+!$acc     FFROZP,FGSN,FLX4,FVB,ICE,INFXSRT_HYDRO,LWDN,PRCP,PSFC,Q2K,Q2SAT,Q2SATI,RIBB,RUNOFF2,   &
+!$acc     RUNOFF3,SATFLG,SFCHEADRT_HYDRO,SFCPRS,SFCTH2,SFCTMP,SFCTSNO,SHDFAC,SHMAX,SHMIN,SNCOVR, &
+!$acc     SNEQV,SNOALB1,SNOTIME1,SNOWHK,SOILM,SOILTYP,SOILW,SOLDN,SOLNET,T1,TBOT,TH2,USOIL,      &
+!$acc     VEGTYP,XLAI,Z0BRD,ZLVL,ETPND1_HYDRO,Z0K,ETA,SHEAT,ETA_KINEMATIC,FDOWN,EC,EDIR,ETT,     &
+!$acc     ESNOW,DRIP,DEW,BETA,ETP,SSOIL,FLX1,FLX2,FLX3,SNOMLT,RUNOFF1,RC,PC,RSMIN,RCS,RCT,RCQ,   &
+!$acc     RCSOIL,Q1,SMCWLT,SMCDRY,SMCREF,SMCMAX,NROOT,HCPCT_FASDAS,DUMMY,HFX_PHY,QFX_PHY)
       ILOOP : DO I=its,ite
 ! surface pressure
         PSFC=P8w3D(i,1,j)
@@ -996,6 +1026,7 @@ CONTAINS
            AOASIS = 1.0
            USOIL = 1
            DSOIL = 2
+#if !defined(_OPENACC)
            IRIOPTION=IRI_SCHEME
 	  IF(SF_URBAN_PHYSICS == 1) THEN
            OMG= OMG_URB2D(I,J)   
@@ -1029,6 +1060,7 @@ CONTAINS
           FATAL_ERROR('Urban irrigation option is for SF_URBAN_PHYSICS == 1 only')
           ENDIF
           ENDIF
+#endif
 
 #if 0
           IF(IPRINT) THEN
@@ -1311,6 +1343,7 @@ CONTAINS
      ENDIF
 
 
+#if !defined(_OPENACC)
         IF (SF_URBAN_PHYSICS == 1 ) THEN                                              ! Beginning of UCM CALL if block
 !--------------------------------------
 ! URBAN CANOPY MODEL START - urban
@@ -1562,6 +1595,7 @@ CONTAINS
           END IF
 
          ENDIF                                   ! end of UCM CALL if block
+#endif
 !--------------------------------------
 ! Urban Part End - urban
 !--------------------------------------
@@ -1590,6 +1624,7 @@ CONTAINS
         ENDIF                                                           ! endif of land-sea test
 
       ENDDO ILOOP                                                       ! of I loop
+!$acc end parallel
    ENDDO JLOOP                                                          ! of J loop
 
       IF (SF_URBAN_PHYSICS == 2) THEN
