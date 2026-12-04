@@ -100,19 +100,30 @@
  real(kind=RKIND),dimension(kts:kte):: qv1d,t1d,p1d,qr1d,qs1d,qg1d,dBZ
  real(kind=RKIND),dimension(kts:kte):: den1d,qc1d,qi1d,re_qc,re_qi,re_qs
 
- real(kind=RKIND),dimension(its:ite):: rainncv_hv,rain_hv,sr_hv
- real(kind=RKIND),dimension(its:ite):: snowncv_hv,snow_hv
- real(kind=RKIND),dimension(its:ite):: graupelncv_hv,graupel_hv
- real(kind=RKIND),dimension(its:ite,kts:kte):: t_hv,den_hv,p_hv,delz_hv
- real(kind=RKIND),dimension(its:ite,kts:kte):: qv_hv,qc_hv,qi_hv,qr_hv,qs_hv,qg_hv
- real(kind=RKIND),dimension(its:ite,kts:kte):: re_qc_hv,re_qi_hv,re_qs_hv
+ !local arrays are allocatable (not automatic) so that, with managed memory, they are accessible on the GPU:
+ real(kind=RKIND),dimension(:),allocatable:: rainncv_hv,rain_hv,sr_hv
+ real(kind=RKIND),dimension(:),allocatable:: snowncv_hv,snow_hv
+ real(kind=RKIND),dimension(:),allocatable:: graupelncv_hv,graupel_hv
+ real(kind=RKIND),dimension(:,:),allocatable:: t_hv,den_hv,p_hv,delz_hv
+ real(kind=RKIND),dimension(:,:),allocatable:: qv_hv,qc_hv,qi_hv,qr_hv,qs_hv,qg_hv
+ real(kind=RKIND),dimension(:,:),allocatable:: re_qc_hv,re_qi_hv,re_qs_hv
 
 !-----------------------------------------------------------------------------------------------------------------
 
+ allocate(rainncv_hv(its:ite),rain_hv(its:ite),sr_hv(its:ite))
+ allocate(snowncv_hv(its:ite),snow_hv(its:ite))
+ allocate(graupelncv_hv(its:ite),graupel_hv(its:ite))
+ allocate(t_hv(its:ite,kts:kte),den_hv(its:ite,kts:kte),p_hv(its:ite,kts:kte),delz_hv(its:ite,kts:kte))
+ allocate(qv_hv(its:ite,kts:kte),qc_hv(its:ite,kts:kte),qi_hv(its:ite,kts:kte))
+ allocate(qr_hv(its:ite,kts:kte),qs_hv(its:ite,kts:kte),qg_hv(its:ite,kts:kte))
+ allocate(re_qc_hv(its:ite,kts:kte),re_qi_hv(its:ite,kts:kte),re_qs_hv(its:ite,kts:kte))
+
  do j = jts,jte
 
+    !$acc parallel loop gang vector
     do i = its,ite
        !input arguments:
+       !$acc loop seq
        do k = kts,kte
           den_hv(i,k)  = den(i,k,j)
           p_hv(i,k)    = p(i,k,j)
@@ -122,6 +133,7 @@
        !inout arguments:
        rain_hv(i) = rain(i,j)
 
+       !$acc loop seq
        do k = kts,kte
           t_hv(i,k)  = th(i,k,j)*pii(i,k,j)
           qv_hv(i,k) = q(i,k,j)
@@ -134,11 +146,13 @@
     enddo
 
     if(present(snow) .and. present(snowncv)) then
+       !$acc parallel loop gang vector
        do i = its,ite
           snow_hv(i) = snow(i,j)
        enddo
     endif
     if(present(graupel) .and. present(graupelncv)) then
+       !$acc parallel loop gang vector
        do i = its,ite
           graupel_hv(i) = graupel(i,j)
        enddo
@@ -157,12 +171,14 @@
 #endif
                     )
 
+    !$acc parallel loop gang vector
     do i = its,ite
        !inout arguments:
        rain(i,j)    = rain_hv(i)
        rainncv(i,j) = rainncv_hv(i)
        sr(i,j)      = sr_hv(i)
 
+       !$acc loop seq
        do k = kts,kte
           th(i,k,j) = t_hv(i,k)/pii(i,k,j)
           q(i,k,j)  = qv_hv(i,k)
@@ -175,12 +191,14 @@
     enddo
 
     if(present(snow) .and. present(snowncv)) then
+       !$acc parallel loop gang vector
        do i = its,ite
           snow(i,j)    = snow_hv(i)
           snowncv(i,j) = snowncv_hv(i)
        enddo
     endif
     if(present(graupel) .and. present(graupelncv)) then
+       !$acc parallel loop gang vector
        do i = its,ite
           graupel(i,j)    = graupel_hv(i)
           graupelncv(i,j) = graupelncv_hv(i)
@@ -209,6 +227,7 @@
      do_microp_re = .false.
      if(has_reqc == 1 .and. has_reqi == 1 .and. has_reqs == 1) do_microp_re = .true.
 
+     !$acc parallel loop gang vector collapse(2)
      do k = kts,kte
         do i = its,ite
            t_hv(i,k) = th(i,k,j)*pii(i,k,j)
@@ -222,6 +241,7 @@
                    re_qc_bg,re_qi_bg,re_qs_bg,re_qc_max,re_qi_max,re_qs_max,re_qc_hv, &
                    re_qi_hv,re_qs_hv,its,ite,kts,kte,errmsg,errflg)
 
+     !$acc parallel loop gang vector collapse(2)
      do k = kts,kte
         do i = its,ite
            re_cloud(i,k,j) = re_qc_hv(i,k)
@@ -231,6 +251,10 @@
      enddo
 
  enddo
+
+ deallocate(rainncv_hv,rain_hv,sr_hv,snowncv_hv,snow_hv,graupelncv_hv,graupel_hv)
+ deallocate(t_hv,den_hv,p_hv,delz_hv,qv_hv,qc_hv,qi_hv,qr_hv,qs_hv,qg_hv)
+ deallocate(re_qc_hv,re_qi_hv,re_qs_hv)
 
  end subroutine wsm6
 

@@ -528,6 +528,7 @@
  call mpas_pool_get_array(diag_physics,'sr'        ,sr        )
 
 !variables common to all cloud microphysics schemes:
+ !$acc parallel loop gang vector collapse(2)
  do j = jts, jte
  do i = its, ite
     rainncv_p(i,j) = 0._RKIND
@@ -535,6 +536,7 @@
  enddo
  enddo
 
+ !$acc parallel loop gang vector
  do i = its,ite
     rainncv(i) = 0._RKIND
  enddo
@@ -542,6 +544,7 @@
 !variables specific to different cloud microphysics schemes:
  microp_select: select case(trim(microp_scheme))
     case ("mp_thompson","mp_thompson_aerosols","mp_wsm6")
+       !$acc parallel loop gang vector collapse(2)
        do j = jts, jte
        do i = its, ite
           snowncv_p(i,j)    = 0._RKIND
@@ -552,6 +555,7 @@
        enddo
        enddo
 
+       !$acc parallel loop gang vector
        do i = its,ite
           snowncv(i)    = 0._RKIND
           graupelncv(i) = 0._RKIND
@@ -602,15 +606,18 @@
  call mpas_pool_get_array(diag_physics,'snowncv'   ,snowncv   )
  call mpas_pool_get_array(diag_physics,'sr'        ,sr        )
 
+ !$acc parallel loop gang vector
  do i = its,ite
     precipw(i) = 0._RKIND
  enddo
 
 !variables common to all cloud microphysics schemes:
+ !$acc parallel loop gang vector collapse(2) private(rho_a)
  do j = jts,jte
  do i = its,ite
 
     !precipitable water:
+    !$acc loop seq
     do k = kts,kte
        rho_a = rho_p(i,k,j) / (1._RKIND + qv_p(i,k,j))
        precipw(i) = precipw(i) + qv_p(i,k,j) * rho_a * dz_p(i,k,j)
@@ -634,6 +641,7 @@
 !variables specific to different cloud microphysics schemes:
  microp_select: select case(trim(microp_scheme))
     case ("mp_thompson","mp_thompson_aerosols","mp_wsm6")
+       !$acc parallel loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           !time-step precipitation:

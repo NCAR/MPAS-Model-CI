@@ -425,6 +425,7 @@
  end select pbl_select
 
 !calculation of the surface pressure using hydrostatic assumption down to the surface::
+ !$acc parallel loop gang vector collapse(2) private(tem1,tem2,rho1,rho2)
  do j = jts,jte
  do i = its,ite
     tem1 = zgrid(2,i)-zgrid(1,i)
@@ -654,6 +655,7 @@ end subroutine pre_microphysics
  qr => scalars(index_qr,:,:)
 
 !initialize variables needed in the cloud microphysics schemes:
+ !$acc parallel loop gang vector collapse(3)
  do j = jts, jte
  do k = kts, kte
  do i = its, ite
@@ -690,6 +692,7 @@ end subroutine pre_microphysics
        call mpas_pool_get_array(diag_physics,'re_ice'  ,re_ice  )
        call mpas_pool_get_array(diag_physics,'re_snow' ,re_snow )
 
+       !$acc parallel loop gang vector collapse(3)
        do j = jts, jte
        do k = kts, kte
        do i = its, ite
@@ -773,6 +776,7 @@ end subroutine pre_microphysics
        call mpas_pool_get_array(tend_physics,'rqsmpten',rqsmpten)
        call mpas_pool_get_array(tend_physics,'rqgmpten',rqgmpten)
 
+       !$acc parallel loop gang vector collapse(2)
        do k = kts,kte
        do i = its,ite
           rthmpten(k,i) = theta_m(k,i)/(1._RKIND+R_v/R_d*max(0._RKIND,qv(k,i)))
@@ -900,6 +904,7 @@ end subroutine pre_microphysics
  call mpas_pool_get_array(tend,'rt_diabatic_tend',rt_diabatic_tend)
 
 !update variables needed in the dynamical core:
+ !$acc parallel loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,mp_top_level
  do i = its,ite
@@ -936,6 +941,7 @@ end subroutine pre_microphysics
  ! no microphysics updates above mp_top_level
  ! why are we not applying this to theta and qv?
  if(kte .gt. mp_top_level) then
+    !$acc parallel loop gang vector collapse(2)
     do i = its,ite
     do k = mp_top_level+1,kte
        qc(k,i) = 0.
@@ -980,6 +986,7 @@ end subroutine pre_microphysics
        call mpas_pool_get_array(diag_physics,'re_snow' ,re_snow )
        call mpas_pool_get_array(diag_physics,'refl10cm',refl10cm)
 
+       !$acc parallel loop gang vector collapse(3)
        do j = jts,jte
        do k = kts,mp_top_level
        do i = its,ite
@@ -998,6 +1005,7 @@ end subroutine pre_microphysics
 
        ! no microphysics updates above mp_top_level
        if(kte .gt. mp_top_level) then
+          !$acc parallel loop gang vector collapse(2)
           do i = its,ite
           do k = mp_top_level+1,kte
              qi(k,i) = 0.
@@ -1073,6 +1081,7 @@ end subroutine pre_microphysics
        call mpas_pool_get_array(tend_physics,'rqsmpten',rqsmpten)
        call mpas_pool_get_array(tend_physics,'rqgmpten',rqgmpten)
 
+       !$acc parallel loop gang vector collapse(2)
        do i = its,ite
        do k = kts,mp_top_level
           rthmpten(k,i) = (theta_m(k,i)/(1._RKIND+R_v/R_d*max(0._RKIND,qv(k,i)))-rthmpten(k,i))/dt_dyn
@@ -1087,6 +1096,7 @@ end subroutine pre_microphysics
 
        ! no microphysics tendency above level mp_top_level
        if(kte .gt. mp_top_level) then
+          !$acc parallel loop gang vector collapse(2)
           do i = its, ite
           do k = mp_top_level+1, kte
              rthmpten(k,i) = 0.
