@@ -347,6 +347,8 @@
       call mpas_pool_get_array(sfc_input,'ol2'  ,ol2  )
       call mpas_pool_get_array(sfc_input,'ol3'  ,ol3  )
       call mpas_pool_get_array(sfc_input,'ol4'  ,ol4  )
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do j = jts,jte
       do i = its,ite
          var2d_p(i,j) = var2d(i)
@@ -361,6 +363,7 @@
          ol4_p(i,j)   = ol4(i)
       enddo
       enddo
+!$acc end parallel
 
    case("bl_ugwp_gwdo")
       call mpas_pool_get_array(sfc_input,'var2dls',var2dls)
@@ -386,6 +389,8 @@
       call mpas_pool_get_array(diag_physics,'hpbl',hpbl   )
       call mpas_pool_get_array(diag_physics,'br'  ,br1    )
       call mpas_pool_get_array(sfc_input,'xland'  ,xland  )
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
       do j = jts,jte
       do i = its,ite
          var2dls_p(i,j) = var2dls(i)
@@ -413,6 +418,7 @@
          xland_p(i,j)   = xland(i)
       enddo
       enddo
+!$acc end parallel
       if (ugwp_diags) then
          call mpas_pool_get_array(diag_physics,'dusfc_ls'   ,dusfc_ls   )
          call mpas_pool_get_array(diag_physics,'dvsfc_ls'   ,dvsfc_ls   )
@@ -430,6 +436,8 @@
          call mpas_pool_get_array(diag_physics,'dtauy3d_ss' ,dtauy3d_ss )
          call mpas_pool_get_array(diag_physics,'dtaux3d_fd' ,dtaux3d_fd )
          call mpas_pool_get_array(diag_physics,'dtauy3d_fd' ,dtauy3d_fd )
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
          do j = jts,jte
          do i = its,ite
             dusfc_ls_p(i,j) = dusfc_ls(i)
@@ -442,6 +450,9 @@
             dvsfc_fd_p(i,j) = dvsfc_fd(i)
          enddo
          enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
          do j = jts,jte
          do k = kts,kte
          do i = its,ite
@@ -456,11 +467,14 @@
          enddo
          enddo
          enddo
+!$acc end parallel
       endif
       if (ugwp_diags.and.ngw_scheme) then
          call mpas_pool_get_array(diag_physics,'dudt_ngw',dudt_ngw)
          call mpas_pool_get_array(diag_physics,'dvdt_ngw',dvdt_ngw)
          call mpas_pool_get_array(diag_physics,'dtdt_ngw',dtdt_ngw)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
          do j = jts,jte
          do k = kts,kte
          do i = its,ite
@@ -470,6 +484,7 @@
          enddo
          enddo
          enddo
+!$acc end parallel
       endif
       if (ngw_scheme) then
          call mpas_pool_get_array(mesh,'latCell',latCell)
@@ -481,6 +496,8 @@
          call mpas_pool_get_array(ngw_input,'jindx2_tau',jindx2_tau)
          call mpas_pool_get_array(ngw_input,'ddy_j1tau', ddy_j1tau)
          call mpas_pool_get_array(ngw_input,'ddy_j2tau', ddy_j2tau)
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
          do j = jts,jte
          do i = its,ite
             xlat_p(i,j) = latCell(i)*rad2deg   ! latitude in degrees
@@ -490,24 +507,31 @@
             ddy_j2tau_p(i,j)  = ddy_j2tau(i)
          enddo
          enddo
+!$acc end parallel
          ! Treat rain rates conditionally
          if(trim(convection_scheme) == "off") then
             raincv_p(:,:) = 0._RKIND
          else
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
             do j = jts,jte
             do i = its,ite
                raincv_p(i,j) = raincv(i)
             enddo
             enddo
+!$acc end parallel
          endif
          if(trim(microp_scheme) == "off") then
             rainncv_p(:,:) = 0._RKIND
          else
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
             do j = jts,jte
             do i = its,ite
                rainncv_p(i,j) = rainncv(i)
             enddo
             enddo
+!$acc end parallel
          endif
 
       endif
@@ -526,6 +550,8 @@
  call mpas_pool_get_array(tend_physics,'rvblten' ,rvblten )
  call mpas_pool_get_array(tend_physics,'rthblten',rthblten)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     sina_p(i,j)  = 0._RKIND
@@ -536,7 +562,10 @@
     dvsfcg_p(i,j) = dvsfcg(i)
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -548,6 +577,7 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
  end subroutine gwdo_from_MPAS
  
@@ -619,6 +649,8 @@
          call mpas_pool_get_array(diag_physics,'dtauy3d_ss' ,dtauy3d_ss )
          call mpas_pool_get_array(diag_physics,'dtaux3d_fd' ,dtaux3d_fd )
          call mpas_pool_get_array(diag_physics,'dtauy3d_fd' ,dtauy3d_fd )
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
          do j = jts,jte
          do i = its,ite
             dusfc_ls(i) = dusfc_ls_p(i,j)
@@ -631,6 +663,9 @@
             dvsfc_fd(i) = dvsfc_fd_p(i,j)
          enddo
          enddo
+!$acc end parallel
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
          do j = jts,jte
          do k = kts,kte
          do i = its,ite
@@ -645,10 +680,13 @@
          enddo
          enddo
          enddo
+!$acc end parallel
          if (ngw_scheme) then
             call mpas_pool_get_array(diag_physics,'dudt_ngw' ,dudt_ngw )
             call mpas_pool_get_array(diag_physics,'dvdt_ngw' ,dvdt_ngw )
             call mpas_pool_get_array(diag_physics,'dtdt_ngw' ,dtdt_ngw )
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
             do j = jts,jte
             do k = kts,kte
             do i = its,ite
@@ -658,6 +696,7 @@
             enddo
             enddo
             enddo
+!$acc end parallel
          endif
       endif
 
@@ -665,13 +704,18 @@
 
  end select gwdo_select
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     dusfcg(i) = dusfcg_p(i,j) 
     dvsfcg(i) = dvsfcg_p(i,j)
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -685,6 +729,7 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
  end subroutine gwdo_to_MPAS
  
