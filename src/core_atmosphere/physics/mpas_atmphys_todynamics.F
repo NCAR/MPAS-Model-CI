@@ -391,15 +391,19 @@
        call exchange_halo_group(block%domain,'physics:blten')
        call tend_toEdges(block,mesh,rublten,rvblten,rublten_Edge)
 
+       !$acc kernels default(present)
        tend_u_phys(1:nVertLevels,1:nEdges) = rublten_Edge(1:nVertLevels,1:nEdges)
+       !$acc end kernels
     end if
 
+    !$acc parallel loop gang vector collapse(2) default(present)
     do i = 1, nEdgesSolve
     do k = 1, nVertLevels
        tend_u(k,i)=tend_u(k,i)+rublten_Edge(k,i)*mass_edge(k,i)
     enddo
     enddo
 
+    !$acc parallel loop gang vector collapse(2) default(present)
     do i = 1, nCellsSolve
     do k = 1, nVertLevels
        tend_th(k,i) = tend_th(k,i) + rthblten(k,i)*mass(k,i)
@@ -411,6 +415,7 @@
 
     pbl_select: select case(trim(pbl_scheme))
        case('bl_mynn')
+          !$acc parallel loop gang vector collapse(2) default(present)
           do i = 1, nCellsSolve
           do k = 1, nVertLevels
              tend_scalars(index_qs,k,i) = tend_scalars(index_qs,k,i) + rqsblten(k,i)*mass(k,i)
@@ -419,6 +424,7 @@
           enddo
 
           if(trim(microp_scheme) == 'mp_thompson_aerosols') then
+             !$acc parallel loop gang vector collapse(2) default(present)
              do i = 1, nCellsSolve
              do k = 1, nVertLevels
                 tend_scalars(index_nc,k,i) = tend_scalars(index_nc,k,i) + rncblten(k,i)*mass(k,i)
@@ -435,6 +441,7 @@
 
 !add coupled tendencies due to convection:
  if(convection_scheme .ne. 'off') then
+    !$acc parallel loop gang vector collapse(2) default(present)
     do i = 1, nCellsSolve
     do k = 1, nVertLevels
        tend_th(k,i) = tend_th(k,i) + rthcuten(k,i)*mass(k,i)
@@ -446,6 +453,7 @@
 
     cu_select: select case(trim(convection_scheme))
        case('cu_kain_fritsch')
+          !$acc parallel loop gang vector collapse(2) default(present)
           do i = 1, nCellsSolve
           do k = 1, nVertLevels
              tend_scalars(index_qr,k,i) = tend_scalars(index_qr,k,i) + rqrcuten(k,i)*mass(k,i)
@@ -458,9 +466,12 @@
              call exchange_halo_group(block%domain,'physics:cuten')
              call tend_toEdges(block,mesh,rucuten,rvcuten,rucuten_Edge)
 
+             !$acc kernels default(present)
              tend_u_phys(1:nVertLevels,1:nEdges) = tend_u_phys(1:nVertLevels,1:nEdges) &
                                                  + rucuten_Edge(1:nVertLevels,1:nEdges)
+             !$acc end kernels
           endif
+          !$acc parallel loop gang vector collapse(2) default(present)
           do i = 1, nEdgesSolve
           do k = 1, nVertLevels
              tend_u(k,i)=tend_u(k,i)+rucuten_Edge(k,i)*mass_edge(k,i)
@@ -474,6 +485,7 @@
 
 !add coupled tendencies due to longwave radiation:
  if(radt_lw_scheme .ne. 'off') then
+    !$acc parallel loop gang vector collapse(2) default(present)
     do i = 1, nCellsSolve
     do k = 1, nVertLevels
        tend_th(k,i) = tend_th(k,i) + rthratenlw(k,i)*mass(k,i)
@@ -484,6 +496,7 @@
 
 !add coupled tendencies due to shortwave radiation:
  if(radt_sw_scheme .ne. 'off') then
+    !$acc parallel loop gang vector collapse(2) default(present)
     do i = 1, nCellsSolve
     do k = 1, nVertLevels
        tend_th(k,i) = tend_th(k,i) + rthratensw(k,i)*mass(k,i)
@@ -539,6 +552,7 @@
 
  call mpas_pool_get_array(mesh,'cellsOnEdge',cellsOnEdge)
 
+ !$acc parallel loop gang vector private(cell1,cell2) default(present)
  do iEdge = 1, nEdges
     cell1 = cellsOnEdge(1,iEdge)
     cell2 = cellsOnEdge(2,iEdge)
