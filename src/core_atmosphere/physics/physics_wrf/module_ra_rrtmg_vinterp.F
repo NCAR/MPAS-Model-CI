@@ -20,6 +20,7 @@
 
 !=================================================================================================================
  subroutine vinterp_ozn (lchnk, ncol, pcols, pver, pmid_in, pin_in, levsiz, ozmix_in, o3vmr_out)
+ !$acc routine seq
 !--------------------------------------------------------------------------------------------------
 ! 
 ! Purpose: Interpolate ozone from current time-interpolated values to model levels
@@ -63,19 +64,28 @@
 !
    integer i                   ! longitude index
    integer k, kk, kkstart      ! level indices
+#if !defined(_OPENACC)
    integer kupper(pcols)       ! Level indices for interpolation
+#endif
    integer kount               ! Counter
+#if !defined(_OPENACC)
    integer lats(pcols)         ! latitude indices
    integer lons(pcols)         ! latitude indices
+#else
+   integer kup                 ! level index for interpolation (GPU version)
+   real(kind=RKIND) pmidk      ! level pressure (GPU version)
+#endif
 
    real(kind=RKIND) dpu        ! upper level pressure difference
    real(kind=RKIND) dpl        ! lower level pressure difference
 
 !ldf begin:
+#if !defined(_OPENACC)
    real(kind=RKIND):: pmid(pcols,pver)                ! level pressures (mks)
    real(kind=RKIND):: pin(levsiz)                     ! ozone data level pressures (mks)
    real(kind=RKIND):: ozmix(pcols,levsiz)             ! ozone mixing ratio
    real(kind=RKIND):: o3vmr(pcols,pver) ! ozone volume mixing ratio
+#endif
 !
 ! Initialize latitude indices
 !
@@ -83,6 +93,35 @@
 !  call get_lon_all_p(lchnk, ncol, lons)
 !
 
+#if defined(_OPENACC)
+!--- GPU version: the input arrays are not copied to local arrays (automatic arrays are allocated on the device heap
+!    at every call) and the columns are interpolated one at a time. the interpolation and extrapolation are the same
+!    as in the CPU version below.
+   do i = 1, ncol
+      kup = 1
+      do k = 1, pver
+         pmidk = pmid_in(i,pver-k+1)
+         kount = 0
+         do kk = kup, levsiz-1
+            if (pin_in(kk).lt.pmidk .and. pmidk.le.pin_in(kk+1)) then
+               kup = kk
+               kount = kount + 1
+               exit
+            end if
+         end do
+         if (kount.eq.0 .and. pmidk .lt. pin_in(1)) then
+            o3vmr_out(i,pver-k+1) = ozmix_in(i,1)*pmidk/pin_in(1)
+         else if (kount.eq.0 .and. pmidk .gt. pin_in(levsiz)) then
+            o3vmr_out(i,pver-k+1) = ozmix_in(i,levsiz)
+         else
+            dpu = pmidk - pin_in(kup)
+            dpl = pin_in(kup+1) - pmidk
+            o3vmr_out(i,pver-k+1) = (ozmix_in(i,kup)*dpl + &
+                                     ozmix_in(i,kup+1)*dpu)/(dpl + dpu)
+         end if
+      end do
+   end do
+#else
 !ldf begin:
    do k = 1,levsiz
       pin(k) = pin_in(k)
@@ -172,6 +211,7 @@
    enddo
    enddo
 !ldf end.
+#endif
 
    return
 end subroutine vinterp_ozn

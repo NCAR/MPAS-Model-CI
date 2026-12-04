@@ -54,6 +54,7 @@
 !Perform g-point reduction and other initializations: specific heat of dry air (cp) used in
 !flux to heating rate conversion factor.
  call rrtmg_lw_ini(cp)
+!$acc update device(retab)
 
  end subroutine rrtmg_initlw_forMPAS
 
