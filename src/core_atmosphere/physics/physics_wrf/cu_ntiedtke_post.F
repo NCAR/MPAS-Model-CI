@@ -91,14 +91,19 @@
  delt  = dt*stepcu
  rdelt = 1./delt
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do i = its,ite
     raincv(i) = rn(i)/stepcu
     pratec(i) = rn(i)/(stepcu*dt)
  enddo
+!$acc end parallel
 
  pp = 0
  do k = kts,kte
     zz = kte - pp
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        rthcuten(i,k) = (tf(i,zz)-t(i,k))/exner(i,k)*rdelt
        rqvcuten(i,k) = (qvf(i,zz)-qv(i,k))*rdelt
@@ -107,6 +112,7 @@
        rucuten(i,k)  = (uf(i,zz)-u(i,k))*rdelt
        rvcuten(i,k)  = (vf(i,zz)-v(i,k))*rdelt
     enddo
+!$acc end parallel
     pp = pp + 1
  enddo
 
