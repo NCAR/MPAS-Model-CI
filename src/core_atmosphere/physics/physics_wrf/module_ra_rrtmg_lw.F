@@ -12889,13 +12889,13 @@ CONTAINS
 
        !--- INITIALIZE COLUMN SOUNDING (the call to the long wave radiation code is done one column at a time
        !    which is why we set ncol = 1 above):
-       !$acc loop seq
+       !$acc loop vector
        do k = kts, kte+1
           pw1d(k) = p8w(i,k,j) / 100.
           tw1d(k) = t8w(i,k,j)
        enddo
 
-       !$acc loop seq
+       !$acc loop vector
        do k = kts, kte
           p1d(k)      = p3d(i,k,j) / 100.
           dz1d(k)     = dz8w(i,k,j)
@@ -12913,7 +12913,7 @@ CONTAINS
 
        !--- initialize the local arrays containing the different cloud water and ice condenstates:
        if(icloud .gt. 0) then
-          !$acc loop seq
+          !$acc loop vector
           do k = kts,kte
              if(present(qc3d)) qc1d(k) = amax1(qc3d(i,k,j),0.)
              if(present(qr3d)) qr1d(k) = amax1(qr3d(i,k,j),0.)
@@ -12925,7 +12925,7 @@ CONTAINS
        endif
 
        !--- initialize the local radiative heating rate:
-       !$acc loop seq
+       !$acc loop vector
        do k = kts, kte
           tten1d(k) = 0.
        enddo
@@ -12944,7 +12944,7 @@ CONTAINS
        !    fluxes:
        !$acc loop seq
        do n = 1, ncol
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte
              reliq(ncol,k)  = 10.
              reice(ncol,k)  = 10.
@@ -12954,7 +12954,7 @@ CONTAINS
              csnowp(ncol,k) = 0.
           enddo
 
-          !$acc loop seq
+          !$acc loop vector
           do k = 1, nlayers
              clwpth(n,k)  = 0.
              ciwpth(n,k)  = 0.
@@ -13043,7 +13043,7 @@ CONTAINS
        play(ncol,nlayers) =  0.5*(plev(ncol,nlayers) + plev(ncol,nlayers+1))
 
        !--- interpolate the table temperatures to column pressure levels:
-       !$acc loop seq
+       !$acc loop vector private(klev,wght,vark,vark1)
        do k = 1, nlayers+1, 1
           if(pprof(nproflevs) .lt. plev(ncol,k)) then
              !$acc loop seq
@@ -13079,7 +13079,7 @@ CONTAINS
        enddo
 
        !--- fill water vapor and chemical species volume mixing ratios, except ozone:
-       !$acc loop seq
+       !$acc loop vector
        do k = kte+1, nlayers, 1
           h2ovmr(ncol,k)   = h2ovmr(ncol,kte) 
           co2vmr(ncol,k)   = co2vmr(ncol,kte) 
@@ -13095,17 +13095,17 @@ CONTAINS
        !--- initialize the ozone voume mixing ratio:
        call inirad(o3mmr,plev,kts,nlayers-1)
        if(o3input .eq. 2) then
-          !$acc loop seq
+          !$acc loop vector
           do k = 1, noznlevels
              o3clim1d(k) = o3clim(i,k,j)
           enddo
           call vinterp_ozn(1,ncol,ncol,nlayers,play,pin,noznlevels,o3clim1d,o3mmr)
-          !$acc loop seq
+          !$acc loop vector
           do k = kts,nlayers
              o3vmr(ncol,k) = o3mmr(k)
           enddo
        else
-          !$acc loop seq
+          !$acc loop vector
           do k = kts,nlayers
              o3vmr(ncol,k) = o3mmr(k)*amdo
           enddo
@@ -13116,7 +13116,7 @@ CONTAINS
        !--- CALCULATE CLOUD OPTICAL PROPERTIES:
        if(inflglw .gt. 0) then 
 
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte
              cldfrac(ncol,k) = cldfra1d(k)
           enddo
@@ -13139,7 +13139,7 @@ CONTAINS
              !--- fill the effective radius for cloud water with that calculated in the Thompson cloud
              !    microphysics parameterization:
              inflglw = 3
-             !$acc loop seq
+             !$acc loop vector
              do k = kts, kte
                 reliq(ncol,k) = max(2.5,re_cloud(i,k,j)*1.e6)
                 if(reliq(ncol,k).le.2.5 .and. cldfrac(ncol,k).gt.0. .and. &
@@ -13169,7 +13169,7 @@ CONTAINS
              !    microphysics parameterization:
              inflglw  = 4
              iceflglw = 4
-             !$acc loop seq
+             !$acc loop vector private(idx_rei,corr)
              do k = kts, kte
                 reice(ncol,k) = max(5.,re_ice(i,k,j)*1.e6)
                 if(reice(ncol,k).le.5. .and. cldfrac(ncol,k).gt.0.) then
@@ -13190,7 +13190,7 @@ CONTAINS
              call reicalc(ncol,pcols,pver,tlay,reice)
 
              if(iceflglw .eq. 3) then
-                !$acc loop seq
+                !$acc loop vector
                 do k = kts, kte
                    reice(ncol,k) = reice(ncol,k) * 1.0315
                    reice(ncol,k) = min(140.0,reice(ncol,k))
@@ -13203,19 +13203,19 @@ CONTAINS
              !    microphysics parameterization:
              inflglw  = 5
              iceflglw = 5
-             !$acc loop seq
+             !$acc loop vector
              do k = kts, kte
                 resnow(ncol,k) = max(10.,re_snow(i,k,j)*1.e6)
              enddo
           else
-             !$acc loop seq
+             !$acc loop vector
              do k = kts, kte
                 resnow(ncol,k) = 10.
              enddo
           endif
 
           !--- calculate the cloud liquid water path in units of g/m2 below the model top:
-          !$acc loop seq
+          !$acc loop vector private(gliqwp)
           do k = kts, kte
              gliqwp = qc1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0              !grid box liquid water path.
              cliqwp(ncol,k) = gliqwp / max(0.01,cldfrac(ncol,k))                   !in-cloud liquid water path.
@@ -13223,13 +13223,13 @@ CONTAINS
 
           !--- calculate the cloud ice path in units of g/m2 below the model top:
           if(iceflglw .eq. 3)then
-             !$acc loop seq
+             !$acc loop vector private(gicewp)
              do k = kts, kte
                 gicewp = (qi1d(k)+qs1d(k)) * pdel(ncol,k)*100.0 / gravmks * 1000.0 !grid box ice water path.
                 cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
              enddo
           elseif(iceflglw .ge. 4) then
-             !$acc loop seq
+             !$acc loop vector private(gicewp)
              do k = kts, kte
                 gicewp = qi1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0           !grid box ice water path.
                 cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
@@ -13238,7 +13238,7 @@ CONTAINS
 
           !--- calculate the snow path in units of g/m2 below the model top:
           if(iceflglw.eq.5)then
-              !$acc loop seq
+              !$acc loop vector private(snow_mass_factor,gsnowp)
               do k = kts, kte
                  snow_mass_factor = 1.0
                  if(resnow(ncol,k) .gt. 130.)then
@@ -13252,7 +13252,7 @@ CONTAINS
 
           !--- set the cloud physical property between the model top and the top of the atmosphere. do not allow
           !    clouds between the model top and the top of the atmosphere: 
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte
              clwpth(ncol,k) = cliqwp(ncol,k)
              ciwpth(ncol,k) = cicewp(ncol,k)
@@ -13261,7 +13261,7 @@ CONTAINS
              rei(ncol,k) = reice(ncol,k)
              res(ncol,k) = resnow(ncol,k)
           enddo
-          !$acc loop seq
+          !$acc loop vector
           do k = kte+1, nlayers
              clwpth(ncol,k)  = 0.
              ciwpth(ncol,k)  = 0.

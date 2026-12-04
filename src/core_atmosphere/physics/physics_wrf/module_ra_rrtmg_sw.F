@@ -11759,13 +11759,13 @@ CONTAINS
 
           !--- INITIALIZE COLUMN SOUNDING (the call to the short wave radiation code is done one column
           !     at a time):
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte+1
              pw1d(k) = p8w(i,k,j) / 100.
              tw1d(k) = t8w(i,k,j)
           enddo
 
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte
              p1d(k)      = p3d(i,k,j) / 100.
              dz1d(k)     = dz8w(i,k,j)
@@ -11783,7 +11783,7 @@ CONTAINS
 
           !--- initialize the local arrays containing the different cloud water and ice condenstates:
           if(icloud .gt. 0) then
-             !$acc loop seq
+             !$acc loop vector
              do k = kts,kte
                 if(present(qc3d)) qc1d(k) = amax1(qc3d(i,k,j),0.)
                 if(present(qr3d)) qr1d(k) = amax1(qr3d(i,k,j),0.)
@@ -11795,7 +11795,7 @@ CONTAINS
           endif
 
           !--- initialize the local radiative heating rate:
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte
              tten1d(k) = 0.
           enddo
@@ -11817,7 +11817,7 @@ CONTAINS
                 csnowp(ncol,k) = 0.
              enddo
 
-             !$acc loop seq
+             !$acc loop vector
              do k = 1, nlay
                 clwpth(n,k)    = 0.
                 ciwpth(n,k)    = 0.
@@ -11847,7 +11847,7 @@ CONTAINS
                 cswpmcl(1:ngptsw,n,k) = 0.
                 taucmcl(1:ngptsw,n,k) = 0.
              enddo
-             !$acc loop seq
+             !$acc loop vector
              do k = 1, nlay + 1
                 sibvisdir(ncol,k) = 0.
                 sibvisdif(ncol,k) = 0.                
@@ -11870,7 +11870,7 @@ CONTAINS
           do n = 1, ncol
              !$acc loop seq
              do k = 1, nlay
-                !$acc loop seq
+                !$acc loop vector
                 do na = 1, naerec
                    ecaer(n,k,na)   = 0.
                 enddo
@@ -11919,17 +11919,17 @@ CONTAINS
           !--- initialize the ozone volume mixing ratio:
           call inirad(o3mmr,plev,kts,kte)
           if(o3input .eq. 2) then
-             !$acc loop seq
+             !$acc loop vector
              do k = 1, noznlevels
                 o3clim1d(k) = o3clim(i,k,j)
              enddo
              call vinterp_ozn(1,ncol,ncol,kte+1,play,pin,noznlevels,o3clim1d,o3mmr)
-             !$acc loop seq
+             !$acc loop vector
              do k = kts,kte+1
                 o3vmr(ncol,k) = o3mmr(k)
              enddo
           else
-             !$acc loop seq
+             !$acc loop vector
              do k = kts,kte+1
                 o3vmr(ncol,k) = o3mmr(k)*amdo
              enddo
@@ -11955,7 +11955,7 @@ CONTAINS
           !--- CALCULATE CLOUD OPTICAL PROPERTIES:
           if(inflgsw .gt. 0) then 
 
-             !$acc loop seq
+             !$acc loop vector
              do k = kts, kte
                 cldfrac(ncol,k) = cldfra1d(k)
              enddo
@@ -11980,7 +11980,7 @@ CONTAINS
                 !--- fill the effective radius for cloud water with that calculated in the Thompson cloud
                 !    microphysics parameterization:
                 inflgsw = 3
-                !$acc loop seq
+                !$acc loop vector
                 do k = kts, kte
                    reliq(ncol,k) = max(2.5,re_cloud(i,k,j)*1.e6)
                    if(reliq(ncol,k).le.2.5 .and. cldfrac(ncol,k).gt.0. .and. &
@@ -12010,7 +12010,7 @@ CONTAINS
                 !    microphysics parameterization:
                 inflgsw  = 4
                 iceflgsw = 4
-                !$acc loop seq
+                !$acc loop vector private(idx_rei,corr)
                 do k = kts, kte
                    reice(ncol,k) = max(5.,re_ice(i,k,j)*1.e6)
                    if(reice(ncol,k).le.5. .and. cldfrac(ncol,k).gt.0.) then
@@ -12031,7 +12031,7 @@ CONTAINS
                 call reicalc(ncol,pcols,pver,tlay,reice)
 
                 if(iceflgsw .eq. 3) then
-                   !$acc loop seq
+                   !$acc loop vector
                    do k = kts, kte
                       reice(ncol,k) = reice(ncol,k) * 1.0315
                       reice(ncol,k) = min(140.0,reice(ncol,k))
@@ -12044,19 +12044,19 @@ CONTAINS
                 !    microphysics parameterization:
                 inflgsw  = 5
                 iceflgsw = 5
-                !$acc loop seq
+                !$acc loop vector
                 do k = kts, kte
                    resnow(ncol,k) = max(10.,re_snow(i,k,j)*1.e6)
                 enddo
              else
-                !$acc loop seq
+                !$acc loop vector
                 do k = kts, kte
                    resnow(ncol,k) = 10.
                 enddo
              endif
 
              !--- calculate the cloud liquid water path in units of g/m2 below the model top:
-             !$acc loop seq
+             !$acc loop vector private(gliqwp)
              do k = kts, kte
                 gliqwp = qc1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0              !grid box liquid water path.
                 cliqwp(ncol,k) = gliqwp / max(0.01,cldfrac(ncol,k))                   !in-cloud liquid water path.
@@ -12064,13 +12064,13 @@ CONTAINS
 
              !--- calculate the cloud ice path in units of g/m2 below the model top:
              if(iceflgsw .eq. 3)then
-                !$acc loop seq
+                !$acc loop vector private(gicewp)
                 do k = kts, kte
                    gicewp = (qi1d(k)+qs1d(k)) * pdel(ncol,k)*100.0 / gravmks * 1000.0 !grid box ice water path.
                    cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
                 enddo
              elseif(iceflgsw .ge. 4) then
-                !$acc loop seq
+                !$acc loop vector private(gicewp)
                 do k = kts, kte
                    gicewp = qi1d(k) * pdel(ncol,k)*100.0 / gravmks * 1000.0           !grid box ice water path.
                    cicewp(ncol,k) = gicewp / max(0.01,cldfrac(ncol,k))                !in-cloud ice water path.
@@ -12079,7 +12079,7 @@ CONTAINS
 
              !--- calculate the snow path in units of g/m2 below the model top:
              if(iceflgsw.eq.5)then
-                !$acc loop seq
+                !$acc loop vector private(snow_mass_factor,gsnowp)
                 do k = kts, kte
                    snow_mass_factor = 1.0
                    if(resnow(ncol,k) .gt. 130.)then
@@ -12093,7 +12093,7 @@ CONTAINS
 
              !--- set the cloud physical property between the model top and the top of the atmosphere.
              !    do not allow clouds between the model top and the top of the atmosphere: 
-             !$acc loop seq
+             !$acc loop vector
              do k = kts, kte
                 clwpth(ncol,k) = cliqwp(ncol,k)
                 ciwpth(ncol,k) = cicewp(ncol,k)
@@ -12230,7 +12230,7 @@ CONTAINS
           if (icld.eq.0) then
              !$acc loop seq
              do ig=1,ngptsw
-                !$acc loop seq
+                !$acc loop vector
                 do kk=1,nsw
                    swz(kk,ig,1,icol) = 0.
                    swz(kk,ig,2,icol) = 0.
@@ -12242,7 +12242,7 @@ CONTAINS
           elseif (icld.ge.1) then
              !$acc loop seq
              do kk=1,nlayers
-                !$acc loop seq
+                !$acc loop vector
                 do ig=1,ngptsw
                    swz(kk,ig,1,icol) = swm(ig,kk,1,icol)
                    swz(kk,ig,2,icol) = swm(ig,kk,5,icol)
@@ -12255,7 +12255,7 @@ CONTAINS
           if (iaer.eq.0) then
              !$acc loop seq
              do ib=1,nbndsw
-                !$acc loop seq
+                !$acc loop vector
                 do kk=1,nsw
                    swb(kk,ib,4,icol) = 0.
                    swb(kk,ib,5,icol) = 0.
@@ -12265,7 +12265,7 @@ CONTAINS
           elseif (iaer.eq.6) then
              !$acc loop seq
              do ib = 1, nbndsw
-                !$acc loop seq
+                !$acc loop vector
                 do kk = 1, nlayers
                    swb(kk,ib,4,icol) = 0.
                    swb(kk,ib,5,icol) = 0.
@@ -12289,7 +12289,7 @@ CONTAINS
           elseif (iaer.eq.10) then
              !$acc loop seq
              do ib = 1 ,nbndsw
-                !$acc loop seq
+                !$acc loop vector
                 do kk = 1 ,nlayers
                    swb(kk,ib,4,icol) = swb(kk,ib,1,icol)
                    swb(kk,ib,5,icol) = swb(kk,ib,3,icol)
@@ -12334,7 +12334,7 @@ CONTAINS
                ztdbtc_nodel=swz(1:,:,50,icol), zincflx=swq(:,1,icol), ztaug=swz(1:,:,6,icol), &
                ztaur=swz(1:,:,7,icol), zsflxzen=swq(:,2,icol), zcd=swz(1:,:,8,icol), zcu=swz(1:,:,9,icol), &
                zfd=swz(1:,:,10,icol), zfu=swz(1:,:,11,icol))
-          !$acc loop seq
+          !$acc loop vector
           do kk = 1, nlayers+1
              swuflxc(1,kk) = swr(kk,28,icol)
              swdflxc(1,kk) = swr(kk,29,icol)
@@ -12348,12 +12348,12 @@ CONTAINS
              sibnirdir(1,kk) = swr(kk,38,icol)
              sibnirdif(1,kk) = swr(kk,36,icol) - swr(kk,38,icol)
           enddo
-          !$acc loop seq
+          !$acc loop vector
           do kk = 1, nlayers+1
              swr(kk,41,icol) = swdflxc(1,kk) - swuflxc(1,kk)
              swr(kk,40,icol) = swdflx(1,kk) - swuflx(1,kk)
           enddo
-          !$acc loop seq
+          !$acc loop vector private(zdpgcp)
           do kk = 1, nlayers
              zdpgcp = heatfac / swr(kk,5,icol)
              swhrc(1,kk) = (swr(kk+1,41,icol) - swr(kk,41,icol)) * zdpgcp
@@ -12361,7 +12361,7 @@ CONTAINS
           enddo
           swhrc(1,nlayers) = 0.
           swhr(1,nlayers) = 0.
-          !$acc loop seq
+          !$acc loop vector
           do kk = 1, nlayers+1
              swuflxcln(1,kk) = 0.0
              swdflxcln(1,kk) = 0.0
@@ -12404,7 +12404,7 @@ CONTAINS
           endif
 
           if(present (swupflx)) then
-             !$acc loop seq
+             !$acc loop vector
              do k = kts, kte+2
                 swupflx(i,k,j)  = swuflx(1,k)
                 swupflxc(i,k,j) = swuflxc(1,k)
@@ -12414,7 +12414,7 @@ CONTAINS
           endif
 
           !--- output heating rate tendency; convert heating rate from K/d to K/s:
-          !$acc loop seq
+          !$acc loop vector
           do k = kts, kte 
              tten1d(k) = swhr(ncol,k)/86400.
              rthratensw(i,k,j) = tten1d(k)/pi3d(i,k,j)
