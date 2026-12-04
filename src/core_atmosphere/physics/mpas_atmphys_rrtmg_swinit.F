@@ -56,6 +56,7 @@
 !Perform g-point reduction and other initializations: specific heat of dry air (cp) used in
 !flux to heating rate conversion factor.
  call rrtmg_sw_ini(cp)
+!$acc update device(retab)
 
  end subroutine rrtmg_initsw_forMPAS
 
@@ -220,6 +221,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat1, layreffr)
 
       end subroutine sw_kgb16
 
@@ -303,6 +305,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat, layreffr)
 
       end subroutine sw_kgb17
 
@@ -385,6 +388,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat, layreffr)
 
       end subroutine sw_kgb18 
 
@@ -467,6 +471,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat, layreffr)
 
       end subroutine sw_kgb19
 
@@ -551,6 +556,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, layreffr)
 
       end subroutine sw_kgb20
 
@@ -633,6 +639,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat, layreffr)
 
       end subroutine sw_kgb21
 
@@ -715,6 +722,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat, layreffr)
 
       end subroutine sw_kgb22
 
@@ -786,6 +794,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(givfac, layreffr)
 
       end subroutine sw_kgb23
 
@@ -876,6 +885,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(strrat, layreffr)
 
       end subroutine sw_kgb24
 
@@ -935,6 +945,7 @@
       DM_BCAST_MACRO(abso3bo)
       DM_BCAST_MACRO(kao)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(layreffr)
 
       end subroutine sw_kgb25
 
@@ -1043,6 +1054,7 @@
       DM_BCAST_MACRO(kao)
       DM_BCAST_MACRO(kbo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(scalekur, layreffr)
 
       end subroutine sw_kgb27
 
@@ -1111,6 +1123,7 @@
       DM_BCAST_MACRO(kao)
       DM_BCAST_MACRO(kbo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, strrat, layreffr)
 
       end subroutine sw_kgb28
 
@@ -1202,6 +1215,7 @@
       DM_BCAST_MACRO(selfrefo)
       DM_BCAST_MACRO(forrefo)
       DM_BCAST_MACRO(sfluxrefo)
+!$acc update device(rayl, layreffr)
       
       end subroutine sw_kgb29
 

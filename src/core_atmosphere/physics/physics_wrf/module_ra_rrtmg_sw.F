@@ -182,6 +182,8 @@
       real(kind=rb) :: rsrpiza(nbndsw,naerec)
       real(kind=rb) :: rsrasya(nbndsw,naerec)
 
+      !$acc declare create(rsrtaua, rsrpiza, rsrasya)
+
       end module rrsw_aer
 
       module rrsw_cld
@@ -225,6 +227,9 @@
       real(kind=rb) :: fdlice3(46,16:29)
       real(kind=rb) :: abari(5),bbari(5),cbari(5),dbari(5),ebari(5),fbari(5)
 
+      !$acc declare create(extliq1, ssaliq1, asyliq1, extice2, ssaice2, asyice2, &
+      !$acc& extice3, ssaice3, asyice3, fdlice3, abari, bbari, cbari, dbari, ebari, fbari)
+
       end module rrsw_cld
 
       module rrsw_con
@@ -266,6 +271,9 @@
       real(kind=rb) :: avogad, alosmt, gascon
       real(kind=rb) :: radcn1, radcn2
       real(kind=rb) :: sbcnst, secdy
+
+      !$acc declare create(fluxfac, heatfac, oneminus, pi, grav, planck, boltz, clight, &
+      !$acc& avogad, alosmt, gascon, radcn1, radcn2, sbcnst, secdy)
 
       end module rrsw_con
 
@@ -332,6 +340,8 @@
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, rayl, strrat1, absa, absb, selfref, forref, sfluxref)
+
       end module rrsw_kg16
 
       module rrsw_kg17
@@ -396,6 +406,8 @@
       real(kind=rb) :: sfluxref(ng17,5)
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,1,13,1),absb(1,1))
+
+      !$acc declare create(layreffr, rayl, strrat, absa, absb, selfref, forref, sfluxref)
 
       end module rrsw_kg17
 
@@ -462,6 +474,8 @@
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, rayl, strrat, absa, absb, selfref, forref, sfluxref)
+
       end module rrsw_kg18
 
       module rrsw_kg19
@@ -526,6 +540,8 @@
       real(kind=rb) :: sfluxref(ng19,9)
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
+
+      !$acc declare create(layreffr, rayl, strrat, absa, absb, selfref, forref, sfluxref)
 
       end module rrsw_kg19
 
@@ -596,6 +612,8 @@
 
       equivalence (ka(1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, rayl, absa, absb, selfref, forref, sfluxref, absch4)
+
       end module rrsw_kg20
 
       module rrsw_kg21
@@ -660,6 +678,8 @@
       real(kind=rb) :: sfluxref(ng21,9)
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,1,13,1),absb(1,1))
+
+      !$acc declare create(layreffr, rayl, strrat, absa, absb, selfref, forref, sfluxref)
 
       end module rrsw_kg21
 
@@ -726,6 +746,8 @@
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, rayl, strrat, absa, absb, selfref, forref, sfluxref)
+
       end module rrsw_kg22
 
       module rrsw_kg23
@@ -789,6 +811,8 @@
       real(kind=rb) :: sfluxref(ng23), rayl(ng23)
 
       equivalence (ka(1,1,1),absa(1,1))
+
+      !$acc declare create(layreffr, givfac, absa, selfref, forref, sfluxref, rayl)
 
       end module rrsw_kg23
 
@@ -867,6 +891,9 @@
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, strrat, absa, absb, selfref, forref, sfluxref, &
+      !$acc& abso3a, abso3b, rayla, raylb)
+
       end module rrsw_kg24
 
       module rrsw_kg25
@@ -930,6 +957,8 @@
 
       equivalence (ka(1,1,1),absa(1,1))
 
+      !$acc declare create(layreffr, absa, sfluxref, abso3a, abso3b, rayl)
+
       end module rrsw_kg25
 
       module rrsw_kg26
@@ -977,6 +1006,8 @@
 
       real(kind=rb) :: sfluxref(ng26)
       real(kind=rb) :: rayl(ng26)
+
+      !$acc declare create(sfluxref, rayl)
 
       end module rrsw_kg26
 
@@ -1041,6 +1072,8 @@
 
       equivalence (ka(1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, scalekur, absa, absb, sfluxref, rayl)
+
       end module rrsw_kg27
 
       module rrsw_kg28
@@ -1097,6 +1130,8 @@
       real(kind=rb) :: sfluxref(ng28,5)
 
       equivalence (ka(1,1,1,1),absa(1,1)), (kb(1,1,13,1),absb(1,1))
+
+      !$acc declare create(layreffr, rayl, strrat, absa, absb, sfluxref)
 
       end module rrsw_kg28
 
@@ -1167,6 +1202,8 @@
 
       equivalence (ka(1,1,1),absa(1,1)), (kb(1,13,1),absb(1,1))
 
+      !$acc declare create(layreffr, rayl, absa, absb, selfref, forref, sfluxref, absh2o, absco2)
+
       end module rrsw_kg29
 
       module rrsw_ref
@@ -1195,6 +1232,8 @@
       real(kind=rb) , dimension(59) :: pref
       real(kind=rb) , dimension(59) :: preflog
       real(kind=rb) , dimension(59) :: tref
+
+      !$acc declare create(pref, preflog, tref)
 
       end module rrsw_ref
 
@@ -1236,6 +1275,8 @@
 
       real(kind=rb), parameter :: pade = 0.278_rb
       real(kind=rb) :: bpade
+
+      !$acc declare create(tau_tbl, exp_tbl, bpade)
 
       end module rrsw_tbl
 
@@ -1350,6 +1391,9 @@
       real(kind=rb) :: wt(mg)
       real(kind=rb) :: rwgt(nbndsw*mg)
 
+      !$acc declare create(ng, nspa, nspb, wavenum1, wavenum2, delwave, ngc, ngs, &
+      !$acc& ngn, ngb, ngm, wt, rwgt)
+
       end module rrsw_wvn
 
 !     path:      $Source: /cvsroot/NWP/WRFV3/phys/module_ra_rrtmg_sw.F,v $
@@ -1405,6 +1449,7 @@
                        hgt, idcor, juldat, lat, &
                        cldfmcl, ciwpmcl, clwpmcl, cswpmcl, reicmcl, relqmcl, resnmcl, &
                        taucmcl, ssacmcl, asmcmcl, fsfcmcl)
+      !$acc routine seq
 
 ! ----- Input -----
 ! Control
@@ -1561,6 +1606,7 @@
                                hgt, decorr_len, &
                                cld_stoch, clwp_stoch, ciwp_stoch, cswp_stoch,        &
                                tauc_stoch, ssac_stoch, asmc_stoch, fsfc_stoch, changeSeed) 
+      !$acc routine seq
 !-------------------------------------------------------------------------------------------------
 
   !----------------------------------------------------------------------------------------------------------------
@@ -2014,6 +2060,7 @@
 
 !-------------------------------------------------------------------------------------------------- 
       subroutine kissvec(seed1,seed2,seed3,seed4,ran_arr)
+      !$acc routine seq
 !-------------------------------------------------------------------------------------------------- 
 
 ! public domain code
@@ -2088,6 +2135,7 @@
       subroutine cldprmc_sw(nlayers, inflag, iceflag, liqflag, cldfmc, &
                             ciwpmc, clwpmc, cswpmc, reicmc, relqmc, resnmc, &
                             taormc, taucmc, ssacmc, asmcmc, fsfcmc)
+      !$acc routine seq
 ! ----------------------------------------------------------------------------
 
 ! Purpose: Compute the cloud optical properties for each cloudy layer
@@ -2281,10 +2329,14 @@
 
                   elseif (iceflag .ge. 3) then
                      if (radice .lt. 5.0_rb .or. radice .gt. 140.0_rb) then
+#if defined(_OPENACC)
+                         stop 'ERROR: ICE GENERALIZED EFFECTIVE SIZE OUT OF BOUNDS'
+#else
                          write(errmess,'(A,i5,i5,f8.2,f8.2)' )         &
                'ERROR: ICE GENERALIZED EFFECTIVE SIZE OUT OF BOUNDS'   &
                ,ig, lay, ciwpmc(ig,lay), radice
                          FATAL_ERROR(errmess)
+#endif
                      end if
                      factor = (radice - 2._rb)/3._rb
                      index = int(factor)
@@ -2300,12 +2352,20 @@
                      fdelta(ig) = fdlice3(index,ib) + fint * &
                                  (fdlice3(index+1,ib) - fdlice3(index,ib))
                      if (fdelta(ig) .lt. 0.0_rb) then
+#if defined(_OPENACC)
+                      stop 'FDELTA LESS THAN 0.0'
+#else
                       write(errmess, *) 'FDELTA LESS THAN 0.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      if (fdelta(ig) .gt. 1.0_rb) then
+#if defined(_OPENACC)
+                      stop 'FDELTA GT THAN 1.0'
+#else
                       write(errmess, *) 'FDELTA GT THAN 1.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      forwice(ig) = fdelta(ig) + 0.5_rb / ssacoice(ig)
 ! See Fu 1996 p. 2067 
@@ -2330,10 +2390,14 @@
                   if (cswpmc(ig,lay).gt.0.0_rb .and. iceflag .eq. 5) then
                      radsno = resnmc(lay)
                      if (radsno .lt. 5.0_rb .or. radsno .gt. 140.0_rb) then
+#if defined(_OPENACC)
+                         stop 'ERROR: SNOW GENERALIZED EFFECTIVE SIZE OUT OF BOUNDS'
+#else
                          write(errmess,'(A,i5,i5,f8.2,f8.2)' )         &
                'ERROR: SNOW GENERALIZED EFFECTIVE SIZE OUT OF BOUNDS'   &
                ,ig, lay, cswpmc(ig,lay), radsno
                          FATAL_ERROR(errmess)
+#endif
                      end if
                      factor = (radsno - 2._rb)/3._rb
                      index = int(factor)
@@ -2349,36 +2413,64 @@
                      fdelta(ig) = fdlice3(index,ib) + fint * &
                                  (fdlice3(index+1,ib) - fdlice3(index,ib))
                      if (fdelta(ig) .lt. 0.0_rb) then
+#if defined(_OPENACC)
+                      stop 'FDELTA LESS THAN 0.0'
+#else
                       write(errmess, *) 'FDELTA LESS THAN 0.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      if (fdelta(ig) .gt. 1.0_rb) then
+#if defined(_OPENACC)
+                      stop 'FDELTA GT THAN 1.0'
+#else
                       write(errmess, *) 'FDELTA GT THAN 1.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      forwsno(ig) = fdelta(ig) + 0.5_rb / ssacosno(ig)
 ! See Fu 1996 p. 2067
                      if (forwsno(ig) .gt. gsno(ig)) forwsno(ig) = gsno(ig)
 ! Check to ensure all calculated quantities are within physical limits.  
                      if (extcosno(ig) .lt. 0.0_rb) then
+#if defined(_OPENACC)
+                      stop 'SNOW EXTINCTION LESS THAN 0.0'
+#else
                       write(errmess, *) 'SNOW EXTINCTION LESS THAN 0.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      if (ssacosno(ig) .gt. 1.0_rb) then
+#if defined(_OPENACC)
+                      stop 'SNOW SSA GRTR THAN 1.0'
+#else
                       write(errmess, *) 'SNOW SSA GRTR THAN 1.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      if (ssacosno(ig) .lt. 0.0_rb)  then
+#if defined(_OPENACC)
+                      stop 'SNOW SSA LESS THAN 0.0'
+#else
                       write(errmess, *) 'SNOW SSA LESS THAN 0.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      if (gsno(ig) .gt. 1.0_rb)  then
+#if defined(_OPENACC)
+                      stop 'SNOW ASYM GRTR THAN 1.0'
+#else
                       write(errmess, *) 'SNOW ASYM GRTR THAN 1.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                      if (gsno(ig) .lt. 0.0_rb)  then
+#if defined(_OPENACC)
+                      stop 'SNOW ASYM LESS THAN 0.0'
+#else
                       write(errmess, *) 'SNOW ASYM LESS THAN 0.0'
                       FATAL_ERROR(errmess)
+#endif
                      end if
                   else
                      extcosno(ig) = 0.0_rb
@@ -2540,6 +2632,7 @@
 ! --------------------------------------------------------------------
       subroutine reftra_sw(nlayers, lrtchk, pgg, prmuz, ptau, pw, &
                            pref, prefd, ptra, ptrad)
+      !$acc routine seq
 ! --------------------------------------------------------------------
   
 ! Purpose: computes the reflectivity and transmissivity of a clear or 
@@ -2856,6 +2949,7 @@
                             co2mult, colch4, colco2, colh2o, colmol, coln2o, &
                             colo2, colo3, fac00, fac01, fac10, fac11, &
                             selffac, selffrac, indself, forfac, forfrac, indfor)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 ! Purpose:  For a given atmosphere, calculate the indices and
@@ -3164,6 +3258,8 @@
            2.0887e+02_rb, 2.0340e+02_rb, 1.9792e+02_rb, 1.9290e+02_rb, 1.8809e+02_rb, &
            1.8329e+02_rb, 1.7849e+02_rb, 1.7394e+02_rb, 1.7212e+02_rb /)
 
+      !$acc update device(pref, preflog, tref)
+
       end subroutine swatmref
 
       end module rrtmg_sw_setcoef
@@ -3204,6 +3300,7 @@
                            fac00, fac01, fac10, fac11, &
                            selffac, selffrac, indself, forfac, forfrac, indfor, &
                            sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 
 ! ******************************************************************************
@@ -3394,27 +3491,58 @@
 
 ! Calculate gaseous optical depth and planck fractions for each spectral band.
 
-      call taumol16
-      call taumol17
-      call taumol18
-      call taumol19
-      call taumol20
-      call taumol21
-      call taumol22
-      call taumol23
-      call taumol24
-      call taumol25
-      call taumol26
-      call taumol27
-      call taumol28
-      call taumol29
+      call taumol16(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol17(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol18(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol19(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol20(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol21(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol22(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol23(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol24(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol25(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol26(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol27(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol28(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      call taumol29(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
 
 !-------------
-      contains
+      end subroutine taumol_sw
 !-------------
 
 !----------------------------------------------------------------------------
-      subroutine taumol16
+      subroutine taumol16(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 16:  2600-3250 cm-1 (low - h2o,ch4; high - ch4)
@@ -3426,6 +3554,32 @@
       use parrrsw, only : ng16
       use rrsw_kg16, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, rayl, layreffr, strrat1
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -3509,7 +3663,10 @@
       end subroutine taumol16
 
 !----------------------------------------------------------------------------
-      subroutine taumol17
+      subroutine taumol17(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 17:  3250-4000 cm-1 (low - h2o,co2; high - h2o,co2)
@@ -3521,6 +3678,32 @@
       use parrrsw, only : ng17, ngs16
       use rrsw_kg17, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, rayl, layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -3628,7 +3811,10 @@
       end subroutine taumol17
 
 !----------------------------------------------------------------------------
-      subroutine taumol18
+      subroutine taumol18(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 18:  4000-4650 cm-1 (low - h2o,ch4; high - ch4)
@@ -3640,6 +3826,32 @@
       use parrrsw, only : ng18, ngs17
       use rrsw_kg18, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, rayl, layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -3724,7 +3936,10 @@
        end subroutine taumol18
 
 !----------------------------------------------------------------------------
-      subroutine taumol19
+      subroutine taumol19(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 19:  4650-5150 cm-1 (low - h2o,co2; high - co2)
@@ -3736,6 +3951,32 @@
       use parrrsw, only : ng19, ngs18
       use rrsw_kg19, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, rayl, layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -3820,7 +4061,10 @@
       end subroutine taumol19
 
 !----------------------------------------------------------------------------
-      subroutine taumol20
+      subroutine taumol20(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 20:  5150-6150 cm-1 (low - h2o; high - h2o)
@@ -3834,6 +4078,32 @@
                             sfluxref, absch4, rayl, layreffr
 
       implicit none
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -3904,7 +4174,10 @@
       end subroutine taumol20
 
 !----------------------------------------------------------------------------
-      subroutine taumol21
+      subroutine taumol21(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 21:  6150-7700 cm-1 (low - h2o,co2; high - h2o,co2)
@@ -3916,6 +4189,32 @@
       use parrrsw, only : ng21, ngs20
       use rrsw_kg21, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, rayl, layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4023,7 +4322,10 @@
       end subroutine taumol21
 
 !----------------------------------------------------------------------------
-      subroutine taumol22
+      subroutine taumol22(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 22:  7700-8050 cm-1 (low - h2o,o2; high - o2)
@@ -4035,6 +4337,32 @@
       use parrrsw, only : ng22, ngs21
       use rrsw_kg22, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, rayl, layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4129,7 +4457,10 @@
       end subroutine taumol22
 
 !----------------------------------------------------------------------------
-      subroutine taumol23
+      subroutine taumol23(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 23:  8050-12850 cm-1 (low - h2o; high - nothing)
@@ -4141,6 +4472,32 @@
       use parrrsw, only : ng23, ngs22
       use rrsw_kg23, only : absa, ka, forref, selfref, &
                             sfluxref, rayl, layreffr, givfac
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4198,7 +4555,10 @@
       end subroutine taumol23
 
 !----------------------------------------------------------------------------
-      subroutine taumol24
+      subroutine taumol24(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 24:  12850-16000 cm-1 (low - h2o,o2; high - o2)
@@ -4211,6 +4571,32 @@
       use rrsw_kg24, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, abso3a, abso3b, rayla, raylb, &
                             layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4298,7 +4684,10 @@
       end subroutine taumol24
 
 !----------------------------------------------------------------------------
-      subroutine taumol25
+      subroutine taumol25(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 25:  16000-22650 cm-1 (low - h2o; high - nothing)
@@ -4310,6 +4699,32 @@
       use parrrsw, only : ng25, ngs24
       use rrsw_kg25, only : absa, ka, &
                             sfluxref, abso3a, abso3b, rayl, layreffr
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4360,7 +4775,10 @@
       end subroutine taumol25
 
 !----------------------------------------------------------------------------
-      subroutine taumol26
+      subroutine taumol26(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 26:  22650-29000 cm-1 (low - nothing; high - nothing)
@@ -4371,6 +4789,32 @@
 
       use parrrsw, only : ng26, ngs25
       use rrsw_kg26, only : sfluxref, rayl
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4411,7 +4855,10 @@
       end subroutine taumol26
 
 !----------------------------------------------------------------------------
-      subroutine taumol27
+      subroutine taumol27(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 27:  29000-38000 cm-1 (low - o3; high - o3)
@@ -4423,6 +4870,32 @@
       use parrrsw, only : ng27, ngs26
       use rrsw_kg27, only : absa, ka, absb, kb, &
                             sfluxref, rayl, layreffr, scalekur
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4479,7 +4952,10 @@
       end subroutine taumol27
 
 !----------------------------------------------------------------------------
-      subroutine taumol28
+      subroutine taumol28(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 28:  38000-50000 cm-1 (low - o3,o2; high - o3,o2)
@@ -4491,6 +4967,32 @@
       use parrrsw, only : ng28, ngs27
       use rrsw_kg28, only : absa, ka, absb, kb, &
                             sfluxref, rayl, layreffr, strrat
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4584,7 +5086,10 @@
       end subroutine taumol28
 
 !----------------------------------------------------------------------------
-      subroutine taumol29
+      subroutine taumol29(nlayers, colh2o, colco2, colch4, colo2, colo3, colmol, laytrop, jp, jt, jt1, &
+         fac00, fac01, fac10, fac11, selffac, selffrac, indself, forfac, forfrac, indfor, &
+         sfluxzen, taug, taur)
+      !$acc routine seq
 !----------------------------------------------------------------------------
 !
 !     band 29:  820-2600 cm-1 (low - h2o; high - co2)
@@ -4596,6 +5101,32 @@
       use parrrsw, only : ng29, ngs28
       use rrsw_kg29, only : absa, ka, absb, kb, forref, selfref, &
                             sfluxref, absh2o, absco2, rayl, layreffr
+
+! ----- Arguments (formerly host-associated from taumol_sw) -----
+      integer(kind=im), intent(in) :: nlayers
+      real(kind=rb), intent(in) :: colh2o(:)
+      real(kind=rb), intent(in) :: colco2(:)
+      real(kind=rb), intent(in) :: colch4(:)
+      real(kind=rb), intent(in) :: colo2(:)
+      real(kind=rb), intent(in) :: colo3(:)
+      real(kind=rb), intent(in) :: colmol(:)
+      integer(kind=im), intent(in) :: laytrop
+      integer(kind=im), intent(in) :: jp(:)
+      integer(kind=im), intent(in) :: jt(:)
+      integer(kind=im), intent(in) :: jt1(:)
+      real(kind=rb), intent(in) :: fac00(:)
+      real(kind=rb), intent(in) :: fac01(:)
+      real(kind=rb), intent(in) :: fac10(:)
+      real(kind=rb), intent(in) :: fac11(:)
+      real(kind=rb), intent(in) :: selffac(:)
+      real(kind=rb), intent(in) :: selffrac(:)
+      integer(kind=im), intent(in) :: indself(:)
+      real(kind=rb), intent(in) :: forfac(:)
+      real(kind=rb), intent(in) :: forfrac(:)
+      integer(kind=im), intent(in) :: indfor(:)
+      real(kind=rb), intent(inout) :: sfluxzen(:)
+      real(kind=rb), intent(inout) :: taug(:,:)
+      real(kind=rb), intent(inout) :: taur(:,:)
 
 ! ------- Declarations -------
 
@@ -4661,7 +5192,6 @@
 
       end subroutine taumol29
 
-      end subroutine taumol_sw
 
       end module rrtmg_sw_taumol
 
@@ -4819,6 +5349,10 @@
       call cmbgb28
       call cmbgb29
 
+      !$acc update device(tau_tbl, exp_tbl, bpade, &
+      !$acc& ng, nspa, nspb, wavenum1, wavenum2, delwave, ngc, ngs, &
+      !$acc& ngn, ngb, ngm, wt, rwgt)
+
       end subroutine rrtmg_sw_ini
 
 !***************************************************************************
@@ -4910,6 +5444,9 @@
 !           Here, cpdair is in units of J kg-1 K-1, and the constant (1.e2) 
 !           converts mb to Pa when heatfac is multiplied by W m-2 mb-1. 
       heatfac = grav * secdy / (cpdair * 1.e2_rb)
+
+      !$acc update device(heatfac, oneminus, pi, grav, planck, boltz, clight, &
+      !$acc& avogad, alosmt, gascon, radcn1, radcn2, sbcnst, secdy)
 
       end subroutine swdatinit
 
@@ -5140,6 +5677,8 @@
       rsrasya(14, :) = (/ &
         0.700610_rb, 0.818871_rb, 0.702399_rb, 0.689886_rb, .4629866_rb, .1907639_rb/)
 
+      !$acc update device(rsrtaua, rsrpiza, rsrasya)
+
       end subroutine swaerpr
  
 !***************************************************************************
@@ -5234,6 +5773,8 @@
          sfluxref(igc) = sumf
       enddo
 
+      !$acc update device(absa, absb, selfref, forref, sfluxref)
+
       end subroutine cmbgb16s
 
 !***************************************************************************
@@ -5319,6 +5860,8 @@
          enddo
       enddo
 
+      !$acc update device(absa, absb, selfref, forref, sfluxref)
+
       end subroutine cmbgb17
 
 !***************************************************************************
@@ -5401,6 +5944,8 @@
             sfluxref(igc,jp) = sumf
          enddo
       enddo
+
+      !$acc update device(absa, absb, selfref, forref, sfluxref)
 
       end subroutine cmbgb18
 
@@ -5485,6 +6030,8 @@
          enddo
       enddo
 
+      !$acc update device(absa, absb, selfref, forref, sfluxref)
+
       end subroutine cmbgb19
 
 !***************************************************************************
@@ -5563,6 +6110,8 @@
          sfluxref(igc) = sumf1
          absch4(igc) = sumf2
       enddo
+
+      !$acc update device(absa, absb, selfref, forref, sfluxref, absch4)
 
       end subroutine cmbgb20
 
@@ -5649,6 +6198,8 @@
          enddo
       enddo
 
+      !$acc update device(absa, absb, selfref, forref, sfluxref)
+
       end subroutine cmbgb21
 
 !***************************************************************************
@@ -5732,6 +6283,8 @@
          enddo
       enddo
 
+      !$acc update device(absa, absb, selfref, forref, sfluxref)
+
       end subroutine cmbgb22
 
 !***************************************************************************
@@ -5799,6 +6352,8 @@
          sfluxref(igc) = sumf1
          rayl(igc) = sumf2
       enddo
+
+      !$acc update device(absa, selfref, forref, sfluxref, rayl)
 
       end subroutine cmbgb23
 
@@ -5904,6 +6459,9 @@
          enddo
       enddo
 
+      !$acc update device(absa, absb, selfref, forref, sfluxref, &
+      !$acc& abso3a, abso3b, rayla, raylb)
+
       end subroutine cmbgb24
 
 !***************************************************************************
@@ -5956,6 +6514,8 @@
          rayl(igc) = sumf4
       enddo
 
+      !$acc update device(absa, sfluxref, abso3a, abso3b, rayl)
+
       end subroutine cmbgb25
 
 !***************************************************************************
@@ -5985,6 +6545,8 @@
          rayl(igc) = sumf1
          sfluxref(igc) = sumf2
       enddo
+
+      !$acc update device(sfluxref, rayl)
 
       end subroutine cmbgb26
 
@@ -6040,6 +6602,8 @@
          sfluxref(igc) = sumf1
          rayl(igc) = sumf2
       enddo
+
+      !$acc update device(absa, absb, sfluxref, rayl)
 
       end subroutine cmbgb27
 
@@ -6101,6 +6665,8 @@
             sfluxref(igc,jp) = sumf
          enddo
       enddo
+
+      !$acc update device(absa, absb, sfluxref)
 
       end subroutine cmbgb28
 
@@ -6185,6 +6751,8 @@
          absco2(igc) = sumf2
          absh2o(igc) = sumf3
       enddo
+
+      !$acc update device(absa, absb, selfref, forref, sfluxref, absh2o, absco2)
 
       end subroutine cmbgb29
 
@@ -8012,6 +8580,9 @@
         & 1.603020e-02_rb,1.490925e-02_rb,1.372635e-02_rb,1.247363e-02_rb,1.114319e-02_rb,&
         & 9.727157e-03_rb /)
 
+      !$acc update device(extliq1, ssaliq1, asyliq1, extice2, ssaice2, asyice2, &
+      !$acc& extice3, ssaice3, asyice3, fdlice3, abari, bbari, cbari, dbari, ebari, fbari)
+
       end subroutine swcldpr
 
       end module rrtmg_sw_init
@@ -8047,6 +8618,7 @@
                            pref, prefd, ptra, ptrad, &
                            pdbt, prdnd, prup, prupd, ptdbt, &
                            pfd, pfu)
+      !$acc routine seq
 ! --------------------------------------------------------------------------
  
 ! Purpose: This routine performs the vertical quadrature integration
@@ -8215,6 +8787,7 @@
              selffac, selffrac, indself, forfac, forfrac, indfor, &
              pbbfd, pbbfu, pbbcd, pbbcu, puvfd, puvcd, pnifd, pnicd, &
              pbbfddir, pbbcddir, puvfddir, puvcddir, pnifddir, pnicddir)
+      !$acc routine seq
 ! ---------------------------------------------------------------------------
 !
 ! Purpose: Contains spectral loop to compute the shortwave radiative fluxes, 
@@ -8883,6 +9456,7 @@
              swdkdirc,                                      & ! PAJ
              calc_clean_atm_diag                            &
                                                                 )
+      !$acc routine seq
 
 
 ! ------- Description -------
@@ -9623,6 +10197,7 @@
 
 !*************************************************************************
       real(kind=rb) function earth_sun(idn)
+      !$acc routine seq
 !*************************************************************************
 !
 !  Purpose: Function to calculate the correction factor of Earth's orbit
@@ -9659,6 +10234,7 @@
             adjflux, solvar, inflag, iceflag, liqflag, cldfmc, taucmc, &
             ssacmc, asmcmc, fsfcmc, ciwpmc, clwpmc, cswpmc, reicmc, relqmc, resnmc, &
             taua, ssaa, asma)                                       
+      !$acc routine seq
 !***************************************************************************
 !
 !  Input atmospheric profile from GCM, and prepare it for use in RRTMG_SW.
@@ -10189,6 +10765,18 @@ CONTAINS
 !--- initialize option for the calculation of clean air upward and downward fluxes:
  calc_clean_atm_diag = 0
 
+!$acc parallel loop gang vector collapse(2) &
+!$acc private(tsfc,landfrac,landm,snowh,icefrac,asdir,asdif,aldir,aldif,coszen,pdel,cicewp,cliqwp,csnowp) &
+!$acc private(reliq,reice,resnow,tten1d,cldfra1d,dz1d,p1d,t1d,qv1d,qc1d,qr1d,qi1d,qs1d,qg1d,o31d,pw1d,tw1d) &
+!$acc private(o3mmr,play,hlay,tlay,h2ovmr,o3vmr,co2vmr,o2vmr,ch4vmr,n2ovmr,clwpth,ciwpth,cswpth,rel,rei,res) &
+!$acc private(cldfrac,relqmcl,reicmcl,resnmcl,swhr,swhrc,plev,tlev,swuflx,swdflx,swuflxc,swdflxc) &
+!$acc private(swuflxcln,swdflxcln,sibvisdir,sibvisdif,sibnirdir,sibnirdif,swdkdir,swdkdif,swdkdirc) &
+!$acc private(tauaer,ssaaer,asmaer,taucld,ssacld,asmcld,fsfcld,cldfmcl,clwpmcl,ciwpmcl,cswpmcl,taucmcl) &
+!$acc private(ssacmcl,asmcmcl,fsfcmcl,o3clim1d,ecaer) &
+!$acc private(dorrsw,na,nb,nlay,dyofyr,iplon,irng,permuteseed,pcols,pver,idx_rei,k,n,coszrs,xt24,tloctm) &
+!$acc private(hrang,xxlat,adjes,scon,corr,gliqwp,gicewp,gsnowp,gravmks,snow_mass_factor,dzsum,lat) &
+!$acc firstprivate(icld,inflgsw,iceflgsw,liqflgsw,calc_clean_atm_diag) &
+!$acc firstprivate(co2,ch4,n2o,o2,amdw,amdo,amdo2)
 !--- latitude loop:
  j_loop: do j = jts,jte
 

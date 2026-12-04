@@ -1749,6 +1749,7 @@ contains
   ! Private functions
   ! ---------------------------
   function mixbits(u, v)
+  !$acc routine seq
     integer(kind=im), intent( in) :: u, v
     integer(kind=im)              :: mixbits
     
@@ -1756,6 +1757,7 @@ contains
   end function mixbits
   ! ---------------------------
   function twist(u, v)
+  !$acc routine seq
     integer(kind=im), intent( in) :: u, v
     integer(kind=im)              :: twist
 
@@ -1767,6 +1769,7 @@ contains
   end function twist
   ! ---------------------------
   subroutine nextState(twister)
+  !$acc routine seq
     type(randomNumberSequence), intent(inout) :: twister
     
     ! Local variables
@@ -1787,6 +1790,7 @@ contains
   end subroutine nextState
   ! ---------------------------
   elemental function temper(y)
+  !$acc routine seq
     integer(kind=im), intent(in) :: y
     integer(kind=im)             :: temper
     
@@ -1802,6 +1806,7 @@ contains
   ! Public (but hidden) functions
   ! --------------------
   function initialize_scalar(seed) result(twister)
+  !$acc routine seq
     integer(kind=im),       intent(in   ) :: seed
     type(randomNumberSequence)                :: twister 
     
@@ -1876,6 +1881,7 @@ contains
   ! Public functions
   ! --------------------
   function getRandomInt(twister)
+  !$acc routine seq
     type(randomNumberSequence), intent(inout) :: twister
     integer(kind=im)                        :: getRandomInt
     ! Generate a random integer on the interval [0,0xffffffff]
@@ -1909,6 +1915,7 @@ contains
   ! --------------------
 !! mji - modified Jan 2007, double converted to rrtmg real kind type
   function getRandomReal(twister)
+  !$acc routine seq
     type(randomNumberSequence), intent(inout) :: twister
 !    double precision             :: getRandomReal
     real(kind=rb)             :: getRandomReal
@@ -11568,6 +11575,8 @@ use mcica_subcol_gen_lw, only: mcica_subcol_lw
     integer , save    :: nlayers    
     real, PARAMETER :: deltap = 4.  ! Pressure interval for buffer layer in mb
     
+    !$acc declare create(retab)
+
 CONTAINS
 
 !=================================================================================================================
@@ -12306,6 +12315,7 @@ CONTAINS
 
 !=================================================================================================================
    SUBROUTINE INIRAD (O3PROF,Plev, kts, kte)
+   !$acc routine seq
 !-------------------------------------------------------------------------
       IMPLICIT NONE
 !-------------------------------------------------------------------------
@@ -12332,6 +12342,7 @@ CONTAINS
                                                                                  
 !-------------------------------------------------------------------------
    SUBROUTINE O3DATA (O3PROF, Plev, kts, kte)
+   !$acc routine seq
 !-------------------------------------------------------------------------
    IMPLICIT NONE
 !-------------------------------------------------------------------------
@@ -12445,6 +12456,7 @@ CONTAINS
 
 !-----------------------------------------------------------------------
   subroutine relcalc(ncol, pcols, pver, t, landfrac, landm, icefrac, rel, snowh)
+  !$acc routine seq
 !----------------------------------------------------------------------- 
 ! 
 ! Purpose: 
@@ -12506,6 +12518,7 @@ CONTAINS
   end subroutine relcalc
 !===============================================================================
   subroutine reicalc(ncol, pcols, pver, t, re)
+  !$acc routine seq
     !
 
     integer, intent(in) :: ncol, pcols, pver
