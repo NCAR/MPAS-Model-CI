@@ -510,7 +510,9 @@
 !$acc end parallel
          ! Treat rain rates conditionally
          if(trim(convection_scheme) == "off") then
+!$acc kernels
             raincv_p(:,:) = 0._RKIND
+!$acc end kernels
          else
 !$acc parallel vector_length(32)
 !$acc loop gang vector collapse(2)
@@ -522,7 +524,9 @@
 !$acc end parallel
          endif
          if(trim(microp_scheme) == "off") then
+!$acc kernels
             rainncv_p(:,:) = 0._RKIND
+!$acc end kernels
          else
 !$acc parallel vector_length(32)
 !$acc loop gang vector collapse(2)
