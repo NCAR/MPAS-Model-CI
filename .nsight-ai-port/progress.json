@@ -10,8 +10,15 @@
   "device_utils_complete": false,
   "functions": [],
   "translated_functions": [],
-  "problems": [{"id": "mesoref120", "status": "in_progress", "rounds_completed": 0, "functions_ported": []}],
+  "problems": [
+    {
+      "id": "mesoref120",
+      "status": "in_progress",
+      "rounds_completed": 0,
+      "functions_ported": []
+    }
+  ],
   "rounds": [],
   "profile_rounds": [],
-  "notes": "Round 1 plan set from the source-level field matrix (mpas_hub/inventory) before the round-0 trace (trace pending: harness job). Island A (microphysics: interface, precip, wsm6 wrapper, WSM6 in MMM-physics-gpu) and the tendency keystone (physics_get_tend_work, tend_toEdges) first; physics_driver islands (PBL/GWDO/sfclay/Noah, convection, radiation) stay on host under managed memory until ported."
+  "notes": "Round 1 plan set from the source-level field matrix (mpas_hub/inventory) before the round-0 trace (trace pending: harness job). Island A (microphysics: interface, precip, wsm6 wrapper, WSM6 in MMM-physics-gpu) and the tendency keystone (physics_get_tend_work, tend_toEdges) first; physics_driver islands (PBL/GWDO/sfclay/Noah, convection, radiation) stay on host under managed memory until ported. Gates: user pre-approved all nsight-port-cpu-to-gpu approval gates for the overnight run (2026-12-03 ~17:35 MST); decisions are logged here and in porting_plan.json."
 }
