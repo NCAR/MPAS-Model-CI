@@ -416,6 +416,7 @@
  call mpas_pool_get_array(diag_physics,'m_hybi'    ,m_hybi    )
  call mpas_pool_get_array(diag_physics,'m_ps'      ,m_ps      )
 
+ !$acc parallel loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     xlat_p(i,j)       = latCell(i) / degrad
@@ -428,6 +429,7 @@
     xland_p(i,j)      = xland(i)
  enddo
  enddo
+ !$acc parallel loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -437,6 +439,7 @@
  enddo
 
 !initialization:
+ !$acc parallel loop gang vector collapse(3)
  do j = jts,jte
  do k = kts,kte
  do i = its,ite
@@ -446,7 +449,9 @@
  enddo
  enddo
 
+ !$acc parallel loop gang
  do j = jts,jte
+ !$acc loop vector
  do i = its,ite
     coszr_p(i,j)    = 0.0_RKIND
     gsw_p(i,j)      = 0.0_RKIND
@@ -461,6 +466,7 @@
     swuptc_p(i,j)   = 0.0_RKIND
  enddo
 
+ !$acc loop vector collapse(2)
  do k = kts,kte
  do i = its,ite
     rthratensw_p(i,k,j) = 0.0_RKIND
@@ -473,6 +479,7 @@
  radiation_sw_select: select case (trim(radt_sw_scheme))
 
     case("rrtmg_sw")
+       !$acc parallel loop gang vector collapse(2)
        do j = jts,jte
        do i = its,ite
           swddir_p(i,j) = 0.0_RKIND
@@ -481,6 +488,7 @@
        enddo
        enddo
 
+       !$acc parallel loop gang vector collapse(4)
        do n = 1,nbndsw
        do j = jts,jte
        do k = kts,kte
@@ -500,6 +508,7 @@
                 call mpas_pool_get_array(diag_physics,'re_ice'  ,re_ice  )
                 call mpas_pool_get_array(diag_physics,'re_snow' ,re_snow )
 
+                !$acc parallel loop gang vector collapse(3)
                 do j = jts,jte
                 do k = kts,kte
                 do i = its,ite
@@ -514,6 +523,7 @@
                 !has_reqc = 0
                 !has_reqi = 0
                 !has_reqs = 0
+                !$acc parallel loop gang vector collapse(3)
                 do j = jts,jte
                 do k = kts,kte
                 do i = its,ite
@@ -585,6 +595,7 @@
           case default
        end select aerosol_select
 
+       !$acc parallel loop gang vector collapse(3)
        do j = jts,jte
        do k = kts,kte+2
        do i = its,ite
@@ -598,9 +609,11 @@
 
        !ozone volume mixing ratio:
        if(config_o3climatology) then
+          !$acc parallel loop gang vector
           do k = 1, num_oznLevels
              pin_p(k) = pin(k)
           enddo
+          !$acc parallel loop gang vector collapse(3)
           do j = jts,jte
           do k = 1, num_oznLevels
              do i = its,ite
@@ -609,9 +622,11 @@
           enddo
           enddo
        else
+          !$acc parallel loop gang vector
           do k = 1, num_oznLevels
              pin_p(k) = 0.0_RKIND
           enddo
+          !$acc parallel loop gang vector collapse(3)
           do j = jts,jte
           do k = 1, num_oznLevels
              do i = its,ite
@@ -756,6 +771,7 @@
 
  do j = jts,jte
 
+ !$acc parallel loop gang vector
  do i = its,ite
     coszr(i) = coszr_p(i,j)
     gsw(i)    = gsw_p(i,j)
@@ -772,6 +788,7 @@
 
  radiation_sw_select: select case (trim(radt_sw_scheme))
     case("rrtmg_sw")
+       !$acc parallel loop gang vector
        do i = its,ite
           swddir(i) = swddir_p(i,j)
           swddni(i) = swddni_p(i,j)
@@ -780,6 +797,7 @@
     case default
  end select radiation_sw_select
 
+ !$acc parallel loop gang vector collapse(2)
  do k = kts,kte
  do i = its,ite
     rthratensw(k,i) = rthratensw_p(i,k,j)
