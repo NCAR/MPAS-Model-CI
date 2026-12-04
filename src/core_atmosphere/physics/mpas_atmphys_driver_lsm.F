@@ -357,10 +357,15 @@
 
 !In Registry.xml, dzs is a function of nCells. In the Noah lsm scheme, dzs is independent
 !of cell locations:
+!$acc parallel vector_length(32)
+!$acc loop gang vector
  do n = 1,num_soils
     dzs_p(n) = dzs(n,its)
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do j = jts,jte
  do n = 1,num_soils
  do i = its,ite
@@ -371,7 +376,10 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     acsnom_p(i,j)     = acsnom(i)
@@ -438,40 +446,53 @@
 
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     sr_p(i,j)     = 0._RKIND
     rainbl_p(i,j) = 0._RKIND
  enddo
  enddo
+!$acc end parallel
 
  if(config_microp_scheme .ne. 'off') then
     call mpas_pool_get_array(diag_physics,'sr'     ,sr     ) 
     call mpas_pool_get_array(diag_physics,'rainncv',rainncv)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do j = jts,jte
     do i = its,ite
        sr_p(i,j) = sr(i)
        rainbl_p(i,j) = rainbl_p(i,j) + rainncv(i)
     enddo
     enddo
+!$acc end parallel
  endif
  if(config_convection_scheme .ne. 'off') then
     call mpas_pool_get_array(diag_physics,'raincv',raincv)
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do j = jts,jte
     do i = its,ite
        rainbl_p(i,j) = rainbl_p(i,j) + raincv(i)
     enddo
     enddo
+!$acc end parallel
  endif
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     swdown_p(i,j) = gsw(i) / (1._RKIND - sfc_albedo(i))
  enddo
  enddo
+!$acc end parallel
 
  end subroutine lsm_from_MPAS
  
@@ -562,6 +583,8 @@
  call mpas_pool_get_array(sfc_input,'smois'     ,smois     )
  call mpas_pool_get_array(sfc_input,'tslb'      ,tslb      )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(3)
  do j = jts,jte
  do n = 1,num_soils
  do i = its,ite
@@ -572,7 +595,10 @@
  enddo
  enddo
  enddo
+!$acc end parallel
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
  do i = its,ite
     acsnom(i)     = acsnom_p(i,j)
@@ -619,15 +645,19 @@
     xland(i)      = xland_p(i,j)
  enddo
  enddo
+!$acc end parallel
 
  if(config_microp_scheme .ne. 'off') then
     call mpas_pool_get_array(diag_physics,'sr',sr) 
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
     do j = jts,jte
     do i = its,ite
        sr(i) = sr_p(i,j)
     enddo
     enddo
+!$acc end parallel
  endif
 
  end subroutine lsm_to_MPAS

@@ -77,6 +77,8 @@
 
  sf_select: select case(trim(lsm_scheme))
     case("sf_noah")
+       !$acc parallel vector_length(32)
+       !$acc loop gang vector private(rho)
        do i = 1,nCellsSolve
           rho = psfc(i)/(R_d*tsk(i))
           if(cqs2(i) .lt. 1.e-5) then
@@ -91,6 +93,7 @@
           endif
           th2m(i) = t2m(i)*(P0/psfc(i))**rcp
        enddo
+       !$acc end parallel
 
     case("sf_noahmp")
        call mpas_pool_get_array(output_noahmp,'q2mxy',q2mxy)

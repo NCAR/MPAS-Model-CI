@@ -157,6 +157,8 @@
  call mpas_pool_get_array(diag_physics,'lwupt'     , lwupt     )
  call mpas_pool_get_array(diag_physics,'lwuptc'    , lwuptc    )
 
+ !$acc parallel vector_length(32)
+ !$acc loop gang vector
  do iCell = its, ite
     !short-wave radiation:
     acswdnb(iCell)  = acswdnb (iCell) + swdnb (iCell)*dt_dyn
@@ -177,9 +179,12 @@
     aclwupt(iCell)  = aclwupt (iCell) + lwupt (iCell)*dt_dyn
     aclwuptc(iCell) = aclwuptc(iCell) + lwuptc(iCell)*dt_dyn
  enddo
+ !$acc end parallel
 
  if(l_acradt .and. bucket_radt.gt.0._RKIND) then
 
+    !$acc parallel vector_length(32)
+    !$acc loop gang vector
     do iCell = its, ite
        !short-wave radiation:
        if(acswdnb(iCell) .gt. bucket_radt) then
@@ -248,6 +253,7 @@
           aclwuptc(iCell) = aclwuptc(iCell) - bucket_radt
        endif
     enddo
+    !$acc end parallel
 
  endif
 

@@ -235,6 +235,8 @@
  call mpas_pool_get_array(sfc_input,'xice'    ,xice    )
 
  do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        !--- in variables:
        xice_p(i,j)      = xice(i)
@@ -280,33 +282,46 @@
           sfc_albedo_p(i,j) = sfc_albedo(i)
        endif
     enddo
+!$acc end parallel
 
     !calculate sea-surface and sea-ice temperatures over sea-ice grid cells:
     call correct_tsk_over_seaice(ims,ime,jms,jme,its,ite,jts,jte,xice_threshold,xice_p, &
                                  tsk_p,tsk_sea,tsk_ice)
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        tsk_p(i,j) = tsk_ice(i,j)
     enddo
+!$acc end parallel
  enddo
 
  do j = jts,jte
+!$acc parallel vector_length(32)
+!$acc loop gang vector
     do i = its,ite
        sr_p(i,j)     = 0._RKIND
        rainbl_p(i,j) = 0._RKIND
     enddo
+!$acc end parallel
     if(microp_scheme .ne. 'off') then
        call mpas_pool_get_array(diag_physics,'sr',sr)
        call mpas_pool_get_array(diag_physics,'rainncv',rainncv)
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           sr_p(i,j) = sr(i)
           rainbl_p(i,j) = rainbl_p(i,j) + rainncv(i)
        enddo
+!$acc end parallel
     endif
     if(convection_scheme .ne. 'off') then
        call mpas_pool_get_array(diag_physics,'raincv',raincv)
+!$acc parallel vector_length(32)
+!$acc loop gang vector
        do i = its,ite
           rainbl_p(i,j) = rainbl_p(i,j) + raincv(i)
        enddo
+!$acc end parallel
     endif
  enddo
 
@@ -316,6 +331,8 @@
        call mpas_pool_get_array(diag_physics,'potevp' ,potevp )
        call mpas_pool_get_array(diag_physics,'snopcx' ,snopcx )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
           do i = its,ite
              !--- inout and out optional variables:
@@ -324,6 +341,7 @@
              snopcx_p(i,j)  = snopcx(i)
           enddo
        enddo
+!$acc end parallel
 
     case default
  end select sf_select
@@ -384,6 +402,8 @@
  call mpas_pool_get_array(sfc_input,'xice'    ,xice    )
 
 !--- reconstruct local variables as functions of the seaice fraction:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
     do i = its,ite
        if(xice_p(i,j).ge.xice_threshold .and. xice_p(i,j).le.1._RKIND) then
@@ -403,8 +423,11 @@
        endif
     enddo
  enddo
+!$acc end parallel
 
 !--- update all variables:
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
  do j = jts,jte
     do i = its,ite
        !--- inout variables:
@@ -436,6 +459,7 @@
        sfc_emiss(i)  = sfc_emiss_p(i,j)
     enddo
  enddo
+!$acc end parallel
 
  sf_select: select case(trim(lsm_scheme))
     case("sf_noah")
@@ -443,6 +467,8 @@
        call mpas_pool_get_array(diag_physics,'potevp' ,potevp )
        call mpas_pool_get_array(diag_physics,'snopcx' ,snopcx )
 
+!$acc parallel vector_length(32)
+!$acc loop gang vector collapse(2)
        do j = jts,jte
           do i = its,ite
              !--- inout and out optional variables:
@@ -451,6 +477,7 @@
              snopcx(i)  = snopcx_p(i,j)
           enddo
        enddo
+!$acc end parallel
 
     case default
  end select sf_select
