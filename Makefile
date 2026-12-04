@@ -964,6 +964,12 @@ else # else ifdef $(TIMER_LIB)
 
 endif # endif ifdef $(TIMER_LIB)
 
+ifeq "$(NVTX)" "true"
+	NVTX_LIBS ?= -lnvtx3interop
+	override CPPFLAGS += -DMPAS_NVTX
+	override LIBS += $(NVTX_LIBS)
+endif
+
 ifeq "$(TAU)" "true"
 	LINKER=tau_f90.sh
 	CPPINCLUDES += -DMPAS_TAU -DMPAS_TAU_TIMERS

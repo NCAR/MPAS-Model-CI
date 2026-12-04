@@ -35,11 +35,30 @@
         use gptl
 #endif
 
+#ifdef MPAS_NVTX
+        use iso_c_binding, only : c_char, c_int, c_null_char
+#endif
+
         implicit none
         save
 
 #ifdef _PAPI
         include 'f90papi.h'
+#endif
+
+#ifdef MPAS_NVTX
+        interface
+           integer(c_int) function nvtxRangePushA(name) bind(C, name='nvtxRangePushA')
+              import :: c_char, c_int
+              character(kind=c_char), dimension(*), intent(in) :: name
+           end function nvtxRangePushA
+
+           integer(c_int) function nvtxRangePop() bind(C, name='nvtxRangePop')
+              import :: c_int
+           end function nvtxRangePop
+        end interface
+
+        private :: nvtxRangePushA, nvtxRangePop, mpas_timer_nvtx_name
 #endif
 
         type (mpas_timer_root), pointer :: timer_root => null()
@@ -120,6 +139,12 @@
 
 #ifdef MPAS_GPTL_TIMERS
           iErr = gptlstart(trimmed_name)
+#endif
+
+#ifdef MPAS_NVTX
+          if ( threadNum == 0 ) then
+             iErr = nvtxRangePushA(mpas_timer_nvtx_name(trimmed_name) // c_null_char)
+          end if
 #endif
 
 #ifdef MPAS_NATIVE_TIMERS
@@ -265,6 +290,12 @@
 
 #ifdef MPAS_GPTL_TIMERS
           iErr = gptlstop(trimmed_name)
+#endif
+
+#ifdef MPAS_NVTX
+          if ( threadNum == 0 ) then
+             iErr = nvtxRangePop()
+          end if
 #endif
 
 #ifdef MPAS_NATIVE_TIMERS
@@ -607,6 +638,37 @@
            end do
 
         end subroutine mpas_timer_destroy_children!}}}
+
+#ifdef MPAS_NVTX
+!***********************************************************************
+!
+!  function mpas_timer_nvtx_name
+!
+!> \brief   Returns the NVTX range name for an MPAS timer
+!> \author  Claude (AI assistant), for NCAR/MPAS-Model-CI
+!> \date    12/03/2026
+!> \details
+!> Maps a timer name to an NVTX range name for Nsight Systems: the timestep
+!> loop timer becomes 'iter:timestep', I/O, initialization and explicit data
+!> transfer timers become 'phase:host:<name>', all others 'phase:compute:<name>'.
+!
+!-----------------------------------------------------------------------
+        function mpas_timer_nvtx_name(timer_name) result(nvtx_name)!{{{
+
+          character (len=*), intent(in) :: timer_name
+          character (len=:), allocatable :: nvtx_name
+
+          if ( timer_name == 'time integration' ) then
+             nvtx_name = 'iter:timestep'
+          else if ( index(timer_name, 'stream_') == 1 .or. index(timer_name, 'read_ICs') == 1 .or. &
+                    index(timer_name, 'ACC_data_xfer') > 0 .or. index(timer_name, 'init') > 0 ) then
+             nvtx_name = 'phase:host:' // timer_name
+          else
+             nvtx_name = 'phase:compute:' // timer_name
+          end if
+
+        end function mpas_timer_nvtx_name!}}}
+#endif
 
       end module mpas_timer
 
