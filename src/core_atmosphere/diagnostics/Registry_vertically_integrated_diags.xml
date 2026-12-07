@@ -1,0 +1,29 @@
+<!-- ************************************************************** -->
+<!-- Vertically-integrated / column diagnostics (added by RRB)      -->
+<!-- for the CAPERS intercomparison.                                 -->
+<!-- ************************************************************** -->
+
+<var_struct name="diag" time_levs="1">
+
+        <var name="clivi" type="real" dimensions="nCells Time" units="kg m^{-2}"
+             description="Ice water path: column integral of cloud ice + snow mixing ratios (added by RRB)"/>
+
+        <var name="cllvi" type="real" dimensions="nCells Time" units="kg m^{-2}"
+             description="Liquid water path: column integral of cloud liquid water mixing ratio (added by RRB)"/>
+
+        <var name="qrvi" type="real" dimensions="nCells Time" units="kg m^{-2}"
+             description="Column-integrated liquid precipitate: integral of rain mixing ratio (added by RRB)"/>
+
+        <var name="qsvi" type="real" dimensions="nCells Time" units="kg m^{-2}"
+             description="Column-integrated solid precipitate: integral of snow + graupel mixing ratios (added by RRB)"/>
+
+        <var name="prlr" type="real" dimensions="nCells Time" units="kg m^{-2} s^{-1}"
+             description="Large-scale (grid-scale) precipitation flux: rainncv / config_dt (added by RRB)"/>
+
+        <var name="prw" type="real" dimensions="nCells Time" units="kg m^{-2}"
+             description="Water vapor path (copied from precipw) (added by RRB)"/>
+
+        <var name="clt" type="real" dimensions="nCells Time" units="unitless"
+             description="Total cloud cover, computed assuming maximum-random overlap, consistent with RRTMG's config_radt_cld_overlap default (added by RRB)"/>
+
+</var_struct>

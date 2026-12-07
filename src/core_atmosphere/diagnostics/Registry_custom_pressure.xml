@@ -1,0 +1,75 @@
+<!-- ************************************************************** -->
+<!-- Custom multi-variable isobaric diagnostics (added by RRB)      -->
+<!-- 25 user-specified pressure levels, shared "level" dimension    -->
+<!-- for every variable, for the CAPERS intercomparison.             -->
+<!-- ************************************************************** -->
+
+<dims>
+        <dim name="level"  definition="25"
+             description="Number of user-specified pressure levels for custom multi-variable isobaric diagnostics (added by RRB)"/>
+</dims>
+
+
+<var_struct name="diag" time_levs="1">
+
+        <var name="level" type="real" dimensions="level" units="Pa"
+             description="Pressure levels for custom multi-variable isobaric diagnostics (added by RRB)"/>
+
+        <var name="ta" type="real" dimensions="level nCells Time" units="K"
+             description="Temperature interpolated to custom pressure levels (added by RRB)"/>
+
+        <var name="ua" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Reconstructed zonal wind interpolated to custom pressure levels (added by RRB)"/>
+
+        <var name="va" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Reconstructed meridional wind interpolated to custom pressure levels (added by RRB)"/>
+
+        <var name="wa" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Vertical velocity interpolated to custom pressure levels (added by RRB; named wa, not w, since w is already the native vertical-velocity field name)"/>
+
+        <var name="rhoa" type="real" dimensions="level nCells Time" units="kg m^{-3}"
+             description="Dry air density interpolated to custom pressure levels (added by RRB; named rhoa, not rho, since rho is already the native density field name)"/>
+
+        <var name="qv_level" type="real" dimensions="level nCells Time" units="kg kg^{-1}"
+             description="Water vapor mixing ratio interpolated to custom pressure levels (added by RRB; named qv_level, not qv, since qv is already a native scalar-constituent name)"/>
+
+        <var name="qi_level" type="real" dimensions="level nCells Time" units="kg kg^{-1}"
+             description="Cloud ice mixing ratio interpolated to custom pressure levels (added by RRB; named qi_level, not qi, since qi is already a native scalar-constituent name)"/>
+
+        <var name="qs_level" type="real" dimensions="level nCells Time" units="kg kg^{-1}"
+             description="Snow mixing ratio interpolated to custom pressure levels (added by RRB; named qs_level, not qs, since qs is already a native scalar-constituent name)"/>
+
+        <var name="qr_level" type="real" dimensions="level nCells Time" units="kg kg^{-1}"
+             description="Rain mixing ratio interpolated to custom pressure levels (added by RRB; named qr_level, not qr, since qr is already a native scalar-constituent name)"/>
+
+        <var name="qc_level" type="real" dimensions="level nCells Time" units="kg kg^{-1}"
+             description="Cloud water mixing ratio interpolated to custom pressure levels (added by RRB; named qc_level, not qc, since qc is already a native scalar-constituent name)"/>
+
+        <var name="qg_level" type="real" dimensions="level nCells Time" units="kg kg^{-1}"
+             description="Graupel mixing ratio interpolated to custom pressure levels (added by RRB; named qg_level, not qg, since qg is already a native scalar-constituent name)"/>
+
+        <var name="nc_level" type="real" dimensions="level nCells Time" units="nb kg^{-1}"
+             description="Cloud droplet number concentration interpolated to custom pressure levels (added by RRB; named nc_level, not nc, since nc is already a native scalar-constituent name)"/>
+
+        <var name="nr_level" type="real" dimensions="level nCells Time" units="nb kg^{-1}"
+             description="Rain number concentration interpolated to custom pressure levels (added by RRB; named nr_level, not nr, since nr is already a native scalar-constituent name)"/>
+
+        <var name="gpsm" type="real" dimensions="level nCells Time" units="m"
+             description="Geopotential height above the surface interpolated to custom pressure levels (added by RRB)"/>
+
+        <var name="cloud_fallspeed_level" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Cloud water mass-weighted terminal fall speed interpolated to custom pressure levels (Thompson microphysics; added by RRB)"/>
+
+        <var name="rain_fallspeed_level" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Rain mass-weighted terminal fall speed interpolated to custom pressure levels (Thompson microphysics; added by RRB)"/>
+
+        <var name="ice_fallspeed_level" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Cloud ice mass-weighted terminal fall speed interpolated to custom pressure levels (Thompson microphysics; added by RRB)"/>
+
+        <var name="snow_fallspeed_level" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Snow mass-weighted terminal fall speed interpolated to custom pressure levels (Thompson microphysics; added by RRB)"/>
+
+        <var name="graupel_fallspeed_level" type="real" dimensions="level nCells Time" units="m s^{-1}"
+             description="Graupel mass-weighted terminal fall speed interpolated to custom pressure levels (Thompson microphysics; added by RRB)"/>
+
+</var_struct>

@@ -34,10 +34,12 @@ module mpas_atm_diagnostics_manager
         use mpas_derived_types, only : MPAS_streamManager_type, MPAS_pool_type, MPAS_clock_type, dm_info
         use mpas_diagnostic_template, only : diagnostic_template_setup
         use mpas_isobaric_diagnostics, only : isobaric_diagnostics_setup
+        use mpas_custom_pressure_diagnostics, only : custom_pressure_diagnostics_setup
         use mpas_cloud_diagnostics, only : cloud_diagnostics_setup
         use mpas_convective_diagnostics, only : convective_diagnostics_setup
         use mpas_pv_diagnostics, only : pv_diagnostics_setup
         use mpas_soundings, only : soundings_setup
+        use mpas_vertically_integrated_diags, only : vertically_integrated_diags_setup
 
         implicit none
 
@@ -55,10 +57,12 @@ module mpas_atm_diagnostics_manager
 
         call diagnostic_template_setup(configs, structs, clock)
         call isobaric_diagnostics_setup(structs, clock)
+        call custom_pressure_diagnostics_setup(structs, clock)
         call cloud_diagnostics_setup(structs, clock)
         call convective_diagnostics_setup(structs, clock)
         call pv_diagnostics_setup(structs, clock)
         call soundings_setup(configs, structs, clock, dminfo)
+        call vertically_integrated_diags_setup(configs, structs, clock)
 
     end subroutine mpas_atm_diag_setup
 
@@ -101,20 +105,24 @@ module mpas_atm_diagnostics_manager
 
         use mpas_diagnostic_template, only : diagnostic_template_compute
         use mpas_isobaric_diagnostics, only : isobaric_diagnostics_compute
+        use mpas_custom_pressure_diagnostics, only : custom_pressure_diagnostics_compute
         use mpas_cloud_diagnostics, only : cloud_diagnostics_compute
         use mpas_convective_diagnostics, only : convective_diagnostics_compute
         use mpas_pv_diagnostics, only : pv_diagnostics_compute
         use mpas_soundings, only : soundings_compute
+        use mpas_vertically_integrated_diags, only : vertically_integrated_diags_compute
 
         implicit none
 
 
         call diagnostic_template_compute()
         call isobaric_diagnostics_compute()
+        call custom_pressure_diagnostics_compute()
         call cloud_diagnostics_compute()
         call convective_diagnostics_compute()
         call pv_diagnostics_compute()
         call soundings_compute()
+        call vertically_integrated_diags_compute()
 
     end subroutine mpas_atm_diag_compute
 

@@ -6,12 +6,18 @@
 DIAGNOSTIC_MODULES = \
 	mpas_atm_diagnostic_template.o \
 	mpas_isobaric_diagnostics.o \
+	mpas_custom_pressure_diagnostics.o \
 	mpas_cloud_diagnostics.o \
 	mpas_convective_diagnostics.o \
 	mpas_pv_diagnostics.o \
 	mpas_soundings.o \
+	mpas_vertically_integrated_diags.o \
 
 mpas_isobaric_diagnostics.o: mpas_atm_diagnostics_utils.o
+
+mpas_custom_pressure_diagnostics.o: mpas_atm_diagnostics_utils.o
+
+mpas_vertically_integrated_diags.o: mpas_atm_diagnostics_utils.o
 
 mpas_cloud_diagnostics.o: mpas_atm_diagnostics_utils.o
 

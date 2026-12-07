@@ -7,6 +7,9 @@
 <!-- isobaric diagnostics -->
 #include "Registry_isobaric.xml"
 
+<!-- custom multi-variable isobaric diagnostics (added by RRB) -->
+#include "Registry_custom_pressure.xml"
+
 <!-- cloud diagnostics -->
 #include "Registry_cloud.xml"
 
@@ -18,6 +21,9 @@
 
 <!-- soundings -->
 #include "Registry_soundings.xml"
+
+<!-- vertically-integrated / column diagnostics (added by RRB) -->
+#include "Registry_vertically_integrated_diags.xml"
 
 <!-- ******************************* -->
 <!-- End includes from diagnostics -->
