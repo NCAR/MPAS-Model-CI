@@ -10145,13 +10145,13 @@ CONTAINS
 !--- set trace gas volume mixing ratios, 2005 values, IPCC (2007):
 !carbon dioxide (379 ppmv)
  real :: co2
- data co2 / 379.e-6 / 
+ data co2 / 348.e-6 / !RRB changed from 379 for consistency w/ CFMIP-3
 !methane (1774 ppbv)
  real :: ch4
- data ch4 / 1774.e-9 / 
+ data ch4 / 1650.e-9 / !RRB changed for consistency w/ CFMIP-3
 !nitrous oxide (319 ppbv)
  real :: n2o
- data n2o / 319.e-9 / 
+ data n2o / 306.e-9 / !RRB changed for consistency w/ CFMIP-3
 
 !--- set oxygen volume mixing ratio (for o2mmr=0.23143):
  real :: o2

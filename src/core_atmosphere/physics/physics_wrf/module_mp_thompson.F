@@ -1011,6 +1011,12 @@
 #if defined(mpas)
                               ntc,muc,                                &
 #endif
+                              snow_fallspeed, evap_sublim_rate,       & !Added by RRB
+                              precip_formation_rate,                  & !Added by RRB
+                              condensation_rate, deposition_rate,     & !Added by RRB
+                              freezing_riming_rate,                   & !Added by RRB
+                              cloud_fallspeed, rain_fallspeed,        & !Added by RRB
+                              ice_fallspeed, graupel_fallspeed,       & !Added by RRB
                               ids,ide, jds,jde, kds,kde, &             ! domain dims
                               ims,ime, jms,jme, kms,kme, &             ! memory dims
                               its,ite, jts,jte, kts,kte)               ! tile dims
@@ -1048,6 +1054,14 @@
 #endif
       REAL, INTENT(IN):: dt_in
       INTEGER, INTENT(IN):: itimestep
+!..Added by RRB to save mp tendencies (same as out3d/out_col in CM1):
+      REAL, DIMENSION(ims:ime, kms:kme, jms:jme), OPTIONAL, INTENT(INOUT):: &
+                          snow_fallspeed, evap_sublim_rate,             &
+                          precip_formation_rate, condensation_rate,     &
+                          deposition_rate, freezing_riming_rate
+      REAL, DIMENSION(ims:ime, kms:kme, jms:jme), OPTIONAL, INTENT(INOUT):: &
+                          cloud_fallspeed, rain_fallspeed,              &
+                          ice_fallspeed, graupel_fallspeed
 
 !..Local variables
       REAL, DIMENSION(kts:kte):: &
@@ -1056,6 +1070,9 @@
                           t1d, p1d, w1d, dz1d, rho, dBZ
       REAL, DIMENSION(kts:kte):: re_qc1d, re_qi1d, re_qs1d
       REAL, DIMENSION(kts:kte):: rainprod1d, evapprod1d
+      REAL, DIMENSION(kts:kte):: vts1d, evsub1d, pform1d, &       !Added by RRB
+                                 cond1d, depo1d, frzrim1d
+      REAL, DIMENSION(kts:kte):: vtc1d, vtr1d, vti1d, vtg1d       !Added by RRB
       REAL, DIMENSION(its:ite, jts:jte):: pcp_ra, pcp_sn, pcp_gr, pcp_ic
       REAL:: dt, pptrain, pptsnow, pptgraul, pptice
       REAL:: qc_max, qr_max, qs_max, qi_max, qg_max, ni_max, nr_max
@@ -1185,6 +1202,8 @@
                       nr1d, nc1d, nwfa1d, nifa1d, t1d, p1d, w1d, dz1d,  &
                       pptrain, pptsnow, pptgraul, pptice,               &
                       rainprod1d, evapprod1d,                           &
+                      vts1d, evsub1d, pform1d, cond1d, depo1d, frzrim1d, & !Added by RRB
+                      vtc1d, vtr1d, vti1d, vtg1d,                        & !Added by RRB
                       kts, kte, dt, i, j)
 
          pcp_ra(i,j) = pptrain
@@ -1234,6 +1253,17 @@
             rainprod(i,k,j) = rainprod1d(k)
             evapprod(i,k,j) = evapprod1d(k)
 #endif
+            !Added by RRB to save mp tendencies
+            if (present(snow_fallspeed))        snow_fallspeed(i,k,j)        = vts1d(k)
+            if (present(evap_sublim_rate))      evap_sublim_rate(i,k,j)      = evsub1d(k)
+            if (present(precip_formation_rate)) precip_formation_rate(i,k,j) = pform1d(k)
+            if (present(condensation_rate))     condensation_rate(i,k,j)     = cond1d(k)
+            if (present(deposition_rate))       deposition_rate(i,k,j)       = depo1d(k)
+            if (present(freezing_riming_rate))  freezing_riming_rate(i,k,j)  = frzrim1d(k)
+            if (present(cloud_fallspeed))       cloud_fallspeed(i,k,j)       = vtc1d(k)
+            if (present(rain_fallspeed))        rain_fallspeed(i,k,j)        = vtr1d(k)
+            if (present(ice_fallspeed))         ice_fallspeed(i,k,j)         = vti1d(k)
+            if (present(graupel_fallspeed))     graupel_fallspeed(i,k,j)     = vtg1d(k)
             if (qc1d(k) .gt. qc_max) then
              imax_qc = i
              jmax_qc = j
@@ -1401,6 +1431,11 @@
                           nr1d, nc1d, nwfa1d, nifa1d, t1d, p1d, w1d, dzq, &
                           pptrain, pptsnow, pptgraul, pptice,             &
                           rainprod, evapprod,                             &
+                          snow_fallspeed, evap_sublim_rate,               & !Added by RRB
+                          precip_formation_rate, condensation_rate,       & !Added by RRB
+                          deposition_rate, freezing_riming_rate,          & !Added by RRB
+                          cloud_fallspeed, rain_fallspeed,                & !Added by RRB
+                          ice_fallspeed, graupel_fallspeed,                & !Added by RRB
                           kts, kte, dt, ii, jj)
 
       implicit none
@@ -1415,6 +1450,14 @@
       REAL, INTENT(IN):: dt
       REAL, DIMENSION(kts:kte), INTENT(INOUT):: &
                           rainprod, evapprod
+!..Added by RRB to save mp tendencies (same as out_col in CM1):
+      REAL, DIMENSION(kts:kte), INTENT(OUT):: &
+                          snow_fallspeed, evap_sublim_rate,         &
+                          precip_formation_rate, condensation_rate, &
+                          deposition_rate, freezing_riming_rate
+      REAL, DIMENSION(kts:kte), INTENT(OUT):: &
+                          cloud_fallspeed, rain_fallspeed,          &
+                          ice_fallspeed, graupel_fallspeed
 
 !..Local variables
       REAL, DIMENSION(kts:kte):: tten, qvten, qcten, qiten, &
@@ -3637,6 +3680,40 @@
          if (qs1d(k) .le. R1) qs1d(k) = 0.0
          qg1d(k) = qg1d(k) + qgten(k)*DT
          if (qg1d(k) .le. R1) qg1d(k) = 0.0
+
+         ! Added by RRB to save mp tendencies (same as out_col in CM1)
+         orho = 1./rho(k)
+
+         ! 1. Snow Terminal Velocity
+         snow_fallspeed(k) = vtsk(k)
+
+         ! 1b. Cloud, rain, ice, and graupel terminal velocities (added by RRB)
+         cloud_fallspeed(k) = vtck(k)
+         rain_fallspeed(k) = vtrk(k)
+         ice_fallspeed(k) = vtik(k)
+         graupel_fallspeed(k) = vtgk(k)
+
+         ! 2. Total Evaporation/Sublimation Sink (e)
+         evap_sublim_rate(k) = (min(zeroD0, prs_sde(k)) + &
+                                min(zeroD0, pri_ide(k)) + &
+                                min(zeroD0, prw_vcd(k))) * orho
+
+         ! 3. Total Precipitation Sink (p)
+         ! Includes graupel generation & rain/snow collision loss
+         precip_formation_rate(k) = (prr_sml(k) + pri_rci(k) + &
+                         prr_wau(k) + prr_rcw(k) + prg_gcw(k) + prg_scw(k) + &
+                         max(zeroD0, -prs_rcs(k))) * orho
+
+         ! 4. Vapor -> Liquid Growth (condensation; positive only)
+         condensation_rate(k) = max(zeroD0, prw_vcd(k)) * orho
+
+         ! 5. Vapor -> Ice/Snow Growth (Deposition + Nucleation)
+         deposition_rate(k) = (pri_inu(k) + pri_iha(k) + max(zeroD0, pri_ide(k)) + &
+                         prs_ide(k) + max(zeroD0, prs_sde(k))) * orho
+
+         ! 6. Liquid -> Ice/Snow Growth (Freezing + Riming)
+         freezing_riming_rate(k) = (pri_wfz(k) + pri_rfz(k) + prs_scw(k) + &
+                         max(zeroD0, prs_rcs(k))) * orho
       enddo
 
       end subroutine mp_thompson
