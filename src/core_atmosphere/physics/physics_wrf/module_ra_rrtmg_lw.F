@@ -12042,7 +12042,9 @@ contains
 ! Set iaer to select aerosol option
 ! iaer = 0, no aerosols
 ! icld = 10, input total aerosol optical depth (tauaer) directly
-      iaer = 10
+      ! RRB changed to 0 to not include aerosols in the radiation
+      ! calculation for the aquaplanet
+      iaer = 0
 
 ! Call model and data initialization, compute lookup tables, perform
 ! reduction of g-points from 256 to 140 for input absorption coefficient 
@@ -12721,13 +12723,13 @@ CONTAINS
 !--- set trace gas volume mixing ratios, 2005 values, IPCC (2007):
 !carbon dioxide (379 ppmv)
  real :: co2
- data co2 / 379.e-6 / 
+ data co2 / 348.e-6 / !RRB changed from 379 for consistency w/ CFMIP-3
 !methane (1774 ppbv)
  real :: ch4
- data ch4 / 1774.e-9 / 
+ data ch4 / 1650.e-9 / !RRB changed for consistency w/ CFMIP-3
 !nitrous oxide (319 ppbv)
  real :: n2o
- data n2o / 319.e-9 / 
+ data n2o / 306.e-9 / !RRB changed for consistency w/ CFMIP-3
 !cfc-11 (251 ppt)
  real :: cfc11
  data cfc11 / 0.251e-9 / 

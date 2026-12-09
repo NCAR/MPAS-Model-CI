@@ -317,6 +317,8 @@
 !local pointers:
  logical,pointer:: config_o3climatology
  logical,pointer:: config_microp_re
+!Added by RRB to add option of perpetual equinox
+ logical,pointer:: config_equinox
  character(len=StrKIND),pointer:: radt_lw_scheme
  character(len=StrKIND),pointer:: microp_scheme
 
@@ -337,6 +339,8 @@
 
  call mpas_pool_get_config(configs,'config_microp_re'     ,config_microp_re    )
  call mpas_pool_get_config(configs,'config_o3climatology' ,config_o3climatology)
+ ! Added by RRB: call to get config_equinox from the namelist
+ call mpas_pool_get_config(configs,'config_equinox',config_equinox)
  call mpas_pool_get_config(configs,'config_radt_lw_scheme',radt_lw_scheme      )
  call mpas_pool_get_config(configs,'config_microp_scheme' ,microp_scheme       )
 
@@ -477,7 +481,9 @@
        enddo
        enddo
 
-       if(config_o3climatology) then
+       ! Added by RRB: do this loop below also if config_equinox is
+       ! called
+       if(config_o3climatology .or. config_equinox) then
           !ozone mixing ratio:
           do k = 1, num_oznLevels
              pin_p(k) = pin(k)
@@ -837,6 +843,8 @@
 
 !local pointers:
  logical,pointer:: config_o3climatology
+ ! Added by RRB: config_equinox
+ logical,pointer:: config_equinox
  character(len=StrKIND),pointer:: radt_lw_scheme
  character(len=StrKIND),pointer:: radt_cld_overlap,radt_cld_dcorrlen
 
@@ -849,6 +857,8 @@
 !call mpas_log_write(' --- enter subroutine driver_radiation_lw: ')
 
  call mpas_pool_get_config(configs,'config_o3climatology'    ,config_o3climatology)
+ ! Added by RRB: read config_equinox from the namelist
+ call mpas_pool_get_config(configs,'config_equinox',config_equinox)
  call mpas_pool_get_config(configs,'config_radt_lw_scheme'   ,radt_lw_scheme      )
  call mpas_pool_get_config(configs,'config_radt_cld_overlap' ,radt_cld_overlap    )
  call mpas_pool_get_config(configs,'config_radt_cld_dcorrlen',radt_cld_dcorrlen   )
@@ -860,7 +870,7 @@
  radiation_lw_select: select case (trim(radt_lw_scheme))
     case ("rrtmg_lw")
        o3input = 0
-       if(config_o3climatology) o3input = 2
+       if(config_o3climatology .or. config_equinox) o3input = 2 !Added by RRB: also when equinox
 
        !initialization of cloud overlap option:
        if(trim(radt_cld_overlap) == "none"              ) cldovrlp = 0
@@ -907,7 +917,13 @@
 ! are global variables in mpas_atmphys_vars.F and race conditions may occur otherwise!
 !$OMP SINGLE
        !... calculates solar declination:
-       call radconst(declin,solcon,curr_julday,degrad,dpd)
+       !RRB: added option to set constants for perpetual equinox
+       if (config_equinox) then
+         solcon = solcon_0
+         declin = 0.
+       else
+         call radconst(declin,solcon,curr_julday,degrad,dpd)
+       end if
 !$OMP END SINGLE
 
 !... convert the radiation time_step to minutes:

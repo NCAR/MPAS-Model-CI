@@ -297,6 +297,21 @@
     nifa_p,           &!"ice-friendly" number concentration                                                 [#/kg]
     nwfa_p             !"water-friendly" number concentration                                               [#/kg]
 
+!... Thompson microphysics process-rate diagnostics (added by RRB, same as out3d in CM1):
+ real(kind=RKIND),dimension(:,:,:),allocatable:: &
+    snow_fallspeed_p,        &!snow mass-weighted terminal velocity                                         [m/s]
+    evap_sublim_rate_p,      &!total evaporation/sublimation sink (<= 0)                                    [kg/kg/s]
+    precip_formation_rate_p, &!total precipitation production sink                                          [kg/kg/s]
+    condensation_rate_p,     &!vapor -> liquid growth (condensation)                                        [kg/kg/s]
+    deposition_rate_p,       &!vapor -> ice/snow growth (deposition + nucleation)                           [kg/kg/s]
+    freezing_riming_rate_p    !liquid -> ice/snow growth (freezing + riming)                                [kg/kg/s]
+
+ real(kind=RKIND),dimension(:,:,:),allocatable:: &
+    cloud_fallspeed_p,       &!cloud mass-weighted terminal velocity                                        [m/s]
+    rain_fallspeed_p,        &!rain mass-weighted terminal velocity                                         [m/s]
+    ice_fallspeed_p,         &!ice mass-weighted terminal velocity                                          [m/s]
+    graupel_fallspeed_p       !graupel mass-weighted terminal velocity                                      [m/s]
+
 !=================================================================================================================
 !... variables and arrays related to parameterization of convection:
 !=================================================================================================================

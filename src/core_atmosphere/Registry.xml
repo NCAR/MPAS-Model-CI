@@ -2282,6 +2282,11 @@
                      units="-"
                      description="logical for configuration of input ozone data in RRMTG long- and short-wave radiation"
                      possible_values=".true. for using monthly-varying ozone data; .false. for using fixed vertical profile"/>
+	        <!-- *** ADDED BY RRB: OPTION TO USE A PERPETUAL EQUINOX *** -->
+                <nml_option name="config_equinox" type="logical" default_value="false" in_defaults="false"
+                     units="-"
+                     description="logical for configuration of perpetual equinox"
+                     possible_values=".true. for using constant declination angle (zero) and solar constant (solcon_0); .false. for using time-varying declination angle and solar constant"/>
 
                 <nml_option name="config_microp_re" type="logical" default_value="false" in_defaults="false"
                      units="-"
@@ -2627,6 +2632,47 @@
                 <var name="evapprod" type="real" dimensions="nVertLevels nCells Time" units="s^{-1}"
                      description="rain evaporation rate"
                      packages="mp_thompson_in;mp_thompson_aers_in;mp_wsm6_in"/>
+
+                <!-- Thompson process-rate diagnostics (added by RRB, same as out3d in CM1) -->
+                <var name="snow_fallspeed" type="real" dimensions="nVertLevels nCells Time" units="m s^{-1}"
+                     description="snow mass-weighted terminal fall speed (Thompson microphysics)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="evap_sublim_rate" type="real" dimensions="nVertLevels nCells Time" units="kg kg^{-1} s^{-1}"
+                     description="total evaporation/sublimation sink of cloud water, cloud ice, and snow (negative values; Thompson microphysics)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="precip_formation_rate" type="real" dimensions="nVertLevels nCells Time" units="kg kg^{-1} s^{-1}"
+                     description="total precipitation formation sink, incl. graupel generation and rain-snow collection loss (Thompson microphysics)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="condensation_rate" type="real" dimensions="nVertLevels nCells Time" units="kg kg^{-1} s^{-1}"
+                     description="vapor to cloud liquid growth rate (condensation, positive only; Thompson microphysics)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="deposition_rate" type="real" dimensions="nVertLevels nCells Time" units="kg kg^{-1} s^{-1}"
+                     description="vapor to ice/snow growth rate (deposition plus ice nucleation; Thompson microphysics)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="freezing_riming_rate" type="real" dimensions="nVertLevels nCells Time" units="kg kg^{-1} s^{-1}"
+                     description="liquid to ice/snow growth rate (freezing plus riming; Thompson microphysics)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="cloud_fallspeed" type="real" dimensions="nVertLevels nCells Time" units="m s^{-1}"
+                     description="cloud water mass-weighted terminal fall speed (Thompson microphysics; added by RRB)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="rain_fallspeed" type="real" dimensions="nVertLevels nCells Time" units="m s^{-1}"
+                     description="rain mass-weighted terminal fall speed (Thompson microphysics; added by RRB)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="ice_fallspeed" type="real" dimensions="nVertLevels nCells Time" units="m s^{-1}"
+                     description="cloud ice mass-weighted terminal fall speed (Thompson microphysics; added by RRB)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
+
+                <var name="graupel_fallspeed" type="real" dimensions="nVertLevels nCells Time" units="m s^{-1}"
+                     description="graupel mass-weighted terminal fall speed (Thompson microphysics; added by RRB)"
+                     packages="mp_thompson_in;mp_thompson_aers_in"/>
 
                 <var name="re_cloud" type="real" dimensions="nVertLevels nCells Time" units="m"
                      description="effective radius of cloud water droplets"

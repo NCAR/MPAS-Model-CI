@@ -167,6 +167,28 @@
              case default
           end select microp3_select
 
+          !process-rate diagnostics (added by RRB):
+          if(.not.allocated(snow_fallspeed_p)       ) allocate(snow_fallspeed_p(ims:ime,kms:kme,jms:jme)       )
+          if(.not.allocated(evap_sublim_rate_p)     ) allocate(evap_sublim_rate_p(ims:ime,kms:kme,jms:jme)     )
+          if(.not.allocated(precip_formation_rate_p)) allocate(precip_formation_rate_p(ims:ime,kms:kme,jms:jme))
+          if(.not.allocated(condensation_rate_p)    ) allocate(condensation_rate_p(ims:ime,kms:kme,jms:jme)    )
+          if(.not.allocated(deposition_rate_p)      ) allocate(deposition_rate_p(ims:ime,kms:kme,jms:jme)      )
+          if(.not.allocated(freezing_riming_rate_p) ) allocate(freezing_riming_rate_p(ims:ime,kms:kme,jms:jme) )
+          if(.not.allocated(cloud_fallspeed_p)      ) allocate(cloud_fallspeed_p(ims:ime,kms:kme,jms:jme)      )
+          if(.not.allocated(rain_fallspeed_p)       ) allocate(rain_fallspeed_p(ims:ime,kms:kme,jms:jme)       )
+          if(.not.allocated(ice_fallspeed_p)        ) allocate(ice_fallspeed_p(ims:ime,kms:kme,jms:jme)        )
+          if(.not.allocated(graupel_fallspeed_p)    ) allocate(graupel_fallspeed_p(ims:ime,kms:kme,jms:jme)    )
+          snow_fallspeed_p        = 0._RKIND
+          evap_sublim_rate_p      = 0._RKIND
+          precip_formation_rate_p = 0._RKIND
+          condensation_rate_p     = 0._RKIND
+          deposition_rate_p       = 0._RKIND
+          freezing_riming_rate_p  = 0._RKIND
+          cloud_fallspeed_p       = 0._RKIND
+          rain_fallspeed_p        = 0._RKIND
+          ice_fallspeed_p         = 0._RKIND
+          graupel_fallspeed_p     = 0._RKIND
+
        case default
     end select microp2_select
 
@@ -247,6 +269,18 @@
 
              case default
           end select microp3_select
+
+          !process-rate diagnostics (added by RRB):
+          if(allocated(snow_fallspeed_p)       ) deallocate(snow_fallspeed_p       )
+          if(allocated(evap_sublim_rate_p)     ) deallocate(evap_sublim_rate_p     )
+          if(allocated(precip_formation_rate_p)) deallocate(precip_formation_rate_p)
+          if(allocated(condensation_rate_p)    ) deallocate(condensation_rate_p    )
+          if(allocated(deposition_rate_p)      ) deallocate(deposition_rate_p      )
+          if(allocated(freezing_riming_rate_p) ) deallocate(freezing_riming_rate_p )
+          if(allocated(cloud_fallspeed_p)       ) deallocate(cloud_fallspeed_p      )
+          if(allocated(rain_fallspeed_p)        ) deallocate(rain_fallspeed_p       )
+          if(allocated(ice_fallspeed_p)         ) deallocate(ice_fallspeed_p        )
+          if(allocated(graupel_fallspeed_p)     ) deallocate(graupel_fallspeed_p    )
 
        case default
     end select microp2_select
@@ -400,6 +434,11 @@
                   re_cloud  = recloud_p   , re_ice     = reice_p      , re_snow    = resnow_p     , &
                   has_reqc  = has_reqc    , has_reqi   = has_reqi     , has_reqs   = has_reqs     , &
                   ntc       = ntc_p       , muc        = muc_p                                    , &
+                  snow_fallspeed        = snow_fallspeed_p        , evap_sublim_rate     = evap_sublim_rate_p     , &
+                  precip_formation_rate = precip_formation_rate_p , condensation_rate    = condensation_rate_p    , &
+                  deposition_rate       = deposition_rate_p       , freezing_riming_rate = freezing_riming_rate_p , &
+                  cloud_fallspeed       = cloud_fallspeed_p       , rain_fallspeed       = rain_fallspeed_p       , &
+                  ice_fallspeed         = ice_fallspeed_p         , graupel_fallspeed    = graupel_fallspeed_p    , &
                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
                   its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte             &
@@ -426,6 +465,11 @@
                   nc        = nc_p        , nifa       = nifa_p       , nwfa       = nwfa_p       , &
                   nifa2d    = nifa2d_p    , nwfa2d     = nwfa2d_p     , ntc        = ntc_p        , &
                   muc       = muc_p       ,                                                         &
+                  snow_fallspeed        = snow_fallspeed_p        , evap_sublim_rate     = evap_sublim_rate_p     , &
+                  precip_formation_rate = precip_formation_rate_p , condensation_rate    = condensation_rate_p    , &
+                  deposition_rate       = deposition_rate_p       , freezing_riming_rate = freezing_riming_rate_p , &
+                  cloud_fallspeed       = cloud_fallspeed_p       , rain_fallspeed       = rain_fallspeed_p       , &
+                  ice_fallspeed         = ice_fallspeed_p         , graupel_fallspeed    = graupel_fallspeed_p    , &
                   ids = ids , ide = ide , jds = jds , jde = jde , kds = kds , kde = kde           , &
                   ims = ims , ime = ime , jms = jms , jme = jme , kms = kms , kme = kme           , &
                   its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte             &

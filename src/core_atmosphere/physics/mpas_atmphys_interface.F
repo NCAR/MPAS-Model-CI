@@ -877,6 +877,10 @@ end subroutine pre_microphysics
  real(kind=RKIND),dimension(:,:),pointer  :: qv,qc,qr,qi,qs,qg
  real(kind=RKIND),dimension(:,:),pointer  :: nc,ni,nr,nifa,nwfa
  real(kind=RKIND),dimension(:,:),pointer  :: rainprod,evapprod,refl10cm
+ real(kind=RKIND),dimension(:,:),pointer  :: snow_fallspeed,evap_sublim_rate,precip_formation_rate, & !added by RRB
+                                             condensation_rate,deposition_rate,freezing_riming_rate
+ real(kind=RKIND),dimension(:,:),pointer  :: cloud_fallspeed,rain_fallspeed, & !added by RRB
+                                             ice_fallspeed,graupel_fallspeed
  real(kind=RKIND),dimension(:,:),pointer  :: re_cloud,re_ice,re_snow
  real(kind=RKIND),dimension(:,:),pointer  :: rthmpten,rqvmpten,rqcmpten,rqrmpten,rqimpten,rqsmpten,rqgmpten
  real(kind=RKIND),dimension(:,:),pointer  :: rncmpten,rnimpten,rnrmpten,rnifampten,rnwfampten
@@ -1051,6 +1055,47 @@ end subroutine pre_microphysics
              do i = its,ite
                 ni(k,i) = ni_p(i,k,j)
                 nr(k,i) = nr_p(i,k,j)
+             enddo
+             enddo
+             enddo
+
+             !process-rate diagnostics (added by RRB, same as out3d in CM1):
+             call mpas_pool_get_array(diag_physics,'snow_fallspeed'       ,snow_fallspeed       )
+             call mpas_pool_get_array(diag_physics,'evap_sublim_rate'     ,evap_sublim_rate     )
+             call mpas_pool_get_array(diag_physics,'precip_formation_rate',precip_formation_rate)
+             call mpas_pool_get_array(diag_physics,'condensation_rate'    ,condensation_rate    )
+             call mpas_pool_get_array(diag_physics,'deposition_rate'      ,deposition_rate      )
+             call mpas_pool_get_array(diag_physics,'freezing_riming_rate' ,freezing_riming_rate )
+             call mpas_pool_get_array(diag_physics,'cloud_fallspeed'      ,cloud_fallspeed      )
+             call mpas_pool_get_array(diag_physics,'rain_fallspeed'       ,rain_fallspeed       )
+             call mpas_pool_get_array(diag_physics,'ice_fallspeed'        ,ice_fallspeed        )
+             call mpas_pool_get_array(diag_physics,'graupel_fallspeed'    ,graupel_fallspeed    )
+             do j = jts,jte
+             do k = kts,kte
+             do i = its,ite
+                if(k .le. mp_top_level) then
+                   snow_fallspeed(k,i)        = snow_fallspeed_p(i,k,j)
+                   evap_sublim_rate(k,i)      = evap_sublim_rate_p(i,k,j)
+                   precip_formation_rate(k,i) = precip_formation_rate_p(i,k,j)
+                   condensation_rate(k,i)     = condensation_rate_p(i,k,j)
+                   deposition_rate(k,i)       = deposition_rate_p(i,k,j)
+                   freezing_riming_rate(k,i)  = freezing_riming_rate_p(i,k,j)
+                   cloud_fallspeed(k,i)       = cloud_fallspeed_p(i,k,j)
+                   rain_fallspeed(k,i)        = rain_fallspeed_p(i,k,j)
+                   ice_fallspeed(k,i)         = ice_fallspeed_p(i,k,j)
+                   graupel_fallspeed(k,i)     = graupel_fallspeed_p(i,k,j)
+                else
+                   snow_fallspeed(k,i)        = 0._RKIND
+                   evap_sublim_rate(k,i)      = 0._RKIND
+                   precip_formation_rate(k,i) = 0._RKIND
+                   condensation_rate(k,i)     = 0._RKIND
+                   deposition_rate(k,i)       = 0._RKIND
+                   freezing_riming_rate(k,i)  = 0._RKIND
+                   cloud_fallspeed(k,i)       = 0._RKIND
+                   rain_fallspeed(k,i)        = 0._RKIND
+                   ice_fallspeed(k,i)         = 0._RKIND
+                   graupel_fallspeed(k,i)     = 0._RKIND
+                endif
              enddo
              enddo
              enddo
