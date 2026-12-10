@@ -1,0 +1,294 @@
+{
+  "_comment": [
+    "Input for tools/gpu_status.py. Edit this file to add a scheme, record a developer, or point a row at a new branch.",
+    "One entry per porting effort. scheme: the MPAS-A option value (config_*_scheme), which places it in the suites.",
+    "code: every repo @ branch holding the scheme's own source files (globs allowed). MPAS drivers",
+    "(mpas_atmphys_driver_*.F) are shared by all schemes of a slot and are not listed.",
+    "developer: who to contact about this effort (blank = nobody has claimed it)."
+  ],
+  "suite_source": {
+    "repo": "NCAR/MPAS-Model-CI",
+    "branch": "gpu-mesoscale-ref",
+    "file": "src/core_atmosphere/physics/mpas_atmphys_control.F"
+  },
+  "suites": [
+    "mesoscale_reference",
+    "convection_permitting"
+  ],
+  "ect_commit_keys": {
+    "NCAR/MMM-physics-gpu": "commit",
+    "NCAR/MPAS-Model-CI": "worktree_commit"
+  },
+  "efforts": [
+    {
+      "scheme": "mp_wsm6",
+      "label": "WSM6 microphysics",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-wsm6",
+          "files": [
+            "mp_wsm6.F90",
+            "mp_wsm6_effectRad.F90",
+            "mp_radar.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_mp_wsm6.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "cu_ntiedtke",
+      "label": "New Tiedtke convection",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-ntiedtke",
+          "files": [
+            "cu_ntiedtke.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_cu_ntiedtke.F",
+            "src/core_atmosphere/physics/physics_wrf/cu_ntiedtke_pre.F",
+            "src/core_atmosphere/physics/physics_wrf/cu_ntiedtke_post.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "bl_ysu",
+      "label": "YSU PBL",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-ysu",
+          "files": [
+            "bl_ysu.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_bl_ysu.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "bl_ysu_gwdo",
+      "label": "YSU gravity wave drag",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-gwdo",
+          "files": [
+            "bl_gwdo.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_bl_gwdo.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "sf_monin_obukhov_rev",
+      "label": "Revised MM5 surface layer",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-sfclayrev",
+          "files": [
+            "sf_sfclayrev.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_sf_sfclayrev.F",
+            "src/core_atmosphere/physics/physics_wrf/sf_sfclayrev_pre.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "rrtmg_lw",
+      "label": "RRTMG longwave",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_ra_rrtmg_lw.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "rrtmg_sw",
+      "label": "RRTMG shortwave",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_ra_rrtmg_sw.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "cld_fraction",
+      "label": "Cloud fraction (Xu-Randall)",
+      "developer": "cenamiller",
+      "code": [
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/mpas_atmphys_driver_cloudiness.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "sf_noah",
+      "label": "Noah land surface",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref-noah",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_sf_noahlsm.F",
+            "src/core_atmosphere/physics/physics_wrf/module_sf_noahdrv.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "mp_thompson",
+      "label": "Thompson microphysics",
+      "developer": "cenamiller",
+      "code": [
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_mp_thompson.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "mp_tempo",
+      "label": "TEMPO microphysics",
+      "developer": "John Dennis",
+      "code": [
+        {
+          "repo": "johnmauff/TEMPO",
+          "branch": "tempo-gpu-vector",
+          "files": [
+            "src/*.F90"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "mp_tempo",
+      "label": "TEMPO microphysics",
+      "developer": "Pranay Kommera",
+      "code": [
+        {
+          "repo": "Pranay-Reddy-Kommera/TEMPO",
+          "branch": "pkommera/OpenACC",
+          "files": [
+            "src/*.F90"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "cu_grell_freitas",
+      "label": "Grell-Freitas convection",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_cu_gf.mpas.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "bl_mynn",
+      "label": "MYNN PBL",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-openacc",
+          "files": [
+            "bl_mynn.F90",
+            "bl_mynn_subroutines.F90",
+            "mynn_shared.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_bl_mynn.F",
+            "src/core_atmosphere/physics/physics_wrf/bl_mynn_pre.F",
+            "src/core_atmosphere/physics/physics_wrf/bl_mynn_post.F"
+          ]
+        }
+      ]
+    },
+    {
+      "scheme": "sf_mynn",
+      "label": "MYNN surface layer",
+      "developer": "",
+      "code": [
+        {
+          "repo": "NCAR/MMM-physics-gpu",
+          "branch": "gpu-openacc",
+          "files": [
+            "sf_mynn.F90"
+          ]
+        },
+        {
+          "repo": "NCAR/MPAS-Model-CI",
+          "branch": "gpu-mesoscale-ref",
+          "files": [
+            "src/core_atmosphere/physics/physics_wrf/module_sf_mynn.F",
+            "src/core_atmosphere/physics/physics_wrf/sf_mynn_pre.F"
+          ]
+        }
+      ]
+    }
+  ]
+}
