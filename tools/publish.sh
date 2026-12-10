@@ -17,8 +17,6 @@ git pull -q --ff-only origin gpu-status || { log "ERROR: pull failed (registry e
 out=$("$PY" tools/gpu_status.py --cache "$CACHE" \
         --reference NCAR/MMM-physics-gpu=/glade/work/cmille73/gpu_port/MMM-physics-gpu \
         --reference NCAR/MPAS-Model-CI=/glade/work/cmille73/MPAS-Model-CI \
-        --ect-results /glade/work/cmille73/gpu_port/mpas_gpu_mesoref_harness/results \
-        --bfb-results /glade/work/cmille73/gpu_port/bfb_results \
         -o GPU_STATUS.md 2>&1) || { log "ERROR: generator: $(echo "$out" | tail -1)"; exit 1; }
 # Ignore the timestamp line when deciding whether anything changed.
 if git diff -U0 -- GPU_STATUS.md | grep '^[-+][^-+]' | grep -qv '^[-+]Generated '; then
