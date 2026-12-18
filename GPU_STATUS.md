@@ -38,7 +38,7 @@ One row per effort; two developers on one scheme means two rows.
 | Cloud fraction (Xu-Randall) (`cld_fraction`) | `mesoscale_reference`, `convection_permitting` | ⚪ Not started | [NCAR/MPAS-Model-CI @ gpu-mesoscale-ref](https://github.com/NCAR/MPAS-Model-CI/tree/gpu-mesoscale-ref) `7358e51` 2026-12-04 | 0 | cenamiller |
 | Noah land surface (`sf_noah`) | `mesoscale_reference`, `convection_permitting` | 🟢 Ported | [NCAR/MPAS-Model-CI @ gpu-mesoscale-ref-noah](https://github.com/NCAR/MPAS-Model-CI/tree/gpu-mesoscale-ref-noah) `4be87cc` 2026-12-04 | 55 | — |
 | Thompson microphysics (`mp_thompson`) | `convection_permitting` | ⚪ Not started | [NCAR/MPAS-Model-CI @ gpu-mesoscale-ref](https://github.com/NCAR/MPAS-Model-CI/tree/gpu-mesoscale-ref) `7358e51` 2026-12-04 | 0 | cenamiller |
-| TEMPO microphysics (`mp_tempo`) | not in a suite | 🟢 Ported | [johnmauff/TEMPO @ tempo-gpu-vector](https://github.com/johnmauff/TEMPO/tree/tempo-gpu-vector) `7157d8e` 2026-12-16 | 284 | John Dennis |
+| TEMPO microphysics (`mp_tempo`) | not in a suite | 🟢 Ported | [johnmauff/TEMPO @ tempo-gpu-vector](https://github.com/johnmauff/TEMPO/tree/tempo-gpu-vector) `ed991ba` 2026-12-16 | 310 | John Dennis |
 | TEMPO microphysics (`mp_tempo`) | not in a suite | 🟢 Ported | [Pranay-Reddy-Kommera/TEMPO @ pkommera/OpenACC](https://github.com/Pranay-Reddy-Kommera/TEMPO/tree/pkommera/OpenACC) `da72bb2` 2026-09-01 | 654 | Pranay Kommera |
 | Grell-Freitas convection (`cu_grell_freitas`) | `convection_permitting` | ⚪ Not started | [NCAR/MPAS-Model-CI @ gpu-mesoscale-ref](https://github.com/NCAR/MPAS-Model-CI/tree/gpu-mesoscale-ref) `7358e51` 2026-12-04 | 0 | — |
 | MYNN PBL (`bl_mynn`) | `convection_permitting` | ⚪ Not started | [NCAR/MMM-physics-gpu @ gpu-openacc](https://github.com/NCAR/MMM-physics-gpu/tree/gpu-openacc) `540322c` 2026-12-04<br>[NCAR/MPAS-Model-CI @ gpu-mesoscale-ref](https://github.com/NCAR/MPAS-Model-CI/tree/gpu-mesoscale-ref) `7358e51` 2026-12-04 | 0 | — |
@@ -47,4 +47,4 @@ One row per effort; two developers on one scheme means two rows.
 - MPAS drivers (`mpas_atmphys_driver_*.F`) are shared by all schemes of a slot and are not counted.
 - To claim a scheme or point it at your branch, edit `tools/gpu_status_registry.json` on this branch.
 
-Generated 2026-12-17 14:00 UTC by `tools/gpu_status.py`; regenerated daily on Derecho.
+Generated 2026-12-18 14:00 UTC by `tools/gpu_status.py`; regenerated daily on Derecho.
